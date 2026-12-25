@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadState, saveState, applyRound } from '../src/core/storage.js';
+import { loadState, saveState, addStars, unlockNext } from '../src/core/storage.js';
 
 const mem = (init = {}) => ({
   d: { ...init },
@@ -23,10 +23,15 @@ test('uložení a načtení', () => {
   const s = mem(); saveState(s, { stars: 7, unlocked: 2 });
   assert.deepEqual(loadState(s), { stars: 7, unlocked: 2 });
 });
-test('applyRound přičítá a odemyká nejvýš do 5', () => {
-  const passed = { stars: 10, firstTry: 5 }, failed = { stars: 4, firstTry: 2 };
-  assert.deepEqual(applyRound({ stars: 3, unlocked: 1 }, 1, passed), { stars: 13, unlocked: 2 });
-  assert.deepEqual(applyRound({ stars: 3, unlocked: 1 }, 1, failed), { stars: 7, unlocked: 1 });
-  assert.deepEqual(applyRound({ stars: 0, unlocked: 5 }, 5, passed), { stars: 10, unlocked: 5 });
-  assert.deepEqual(applyRound({ stars: 0, unlocked: 4 }, 1, passed), { stars: 10, unlocked: 4 });
+test('hvězdičky se přičítají hned a nikdy neubývají', () => {
+  assert.deepEqual(addStars({ stars: 3, unlocked: 2 }, 2), { stars: 5, unlocked: 2 });
+  assert.deepEqual(addStars({ stars: 3, unlocked: 2 }, 0), { stars: 3, unlocked: 2 });
+  assert.deepEqual(addStars({ stars: 3, unlocked: 2 }, -4), { stars: 3, unlocked: 2 });
+});
+test('unlockNext odemyká po úspěšném kole, nejvýš do 5, a hvězdičky nemění', () => {
+  const passed = { stars: 10, firstTry: 4 }, failed = { stars: 4, firstTry: 3 };
+  assert.deepEqual(unlockNext({ stars: 3, unlocked: 1 }, 1, passed), { stars: 3, unlocked: 2 });
+  assert.deepEqual(unlockNext({ stars: 3, unlocked: 1 }, 1, failed), { stars: 3, unlocked: 1 });
+  assert.deepEqual(unlockNext({ stars: 0, unlocked: 5 }, 5, passed), { stars: 0, unlocked: 5 });
+  assert.deepEqual(unlockNext({ stars: 0, unlocked: 4 }, 1, passed), { stars: 0, unlocked: 4 });
 });

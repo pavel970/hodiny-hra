@@ -4,7 +4,7 @@ import { timeToSentence } from '../core/phrase.js';
 import { judge } from '../core/parse.js';
 import { LEVELS, generateRound, demoTimes } from '../core/levels.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
-import { loadState, saveState, applyRound } from '../core/storage.js';
+import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
 import { renderClock } from './clock.js';
 import * as speech from '../platform/speech.js';
 
@@ -25,6 +25,7 @@ let turn = 0;        // mění se při každé vyhodnocené odpovědi
 let busy = false;    // hra právě mluví nebo vyhodnocuje
 let listening = false;
 let demoRunning = false;
+let demoSkipped = false;
 let freshLevel = null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -144,7 +145,7 @@ function resetDots() {
 }
 
 function updateStars() {
-  $('play-stars').textContent = state.stars + (round?.stars ?? 0);
+  $('play-stars').textContent = state.stars;
 }
 
 function burst(count) {
@@ -195,9 +196,10 @@ async function startLevel(id, withDemo) {
 
 async function runDemo(times, f) {
   demoRunning = true;
+  demoSkipped = false;
   $('screen-play').classList.add('demo');
   renderClock($('clock'), times[0].h, times[0].m);
-  const running = () => f === flow && demoRunning;
+  const running = () => f === flow && !demoSkipped;
   // čekání, které skončí hned, jakmile se ukázka přeskočí
   const pause = async (ms) => {
     for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
@@ -219,8 +221,8 @@ async function runDemo(times, f) {
 // ťuknutí na hodiny ukázku přeskočí
 $('clock-wrap').addEventListener('click', () => {
   if (demoRunning) {
-    demoRunning = false;
-    speech.stopSpeaking();
+    demoSkipped = true;
+    speech.stopSpeaking(); // ukončí i čekání na domluvení, ukázka hned skončí
   }
 });
 
@@ -249,6 +251,15 @@ async function handle(outcome) {
   round = result.round;
   const sentence = timeToSentence(q.h, q.m);
   setWaiting(true);
+
+  // Postup se ukládá hned, ještě před hláškou: odchod z kola nesmí nic vzít.
+  state = addStars(state, result.starsWon);
+  if (round.done) {
+    const before = state.unlocked;
+    state = unlockNext(state, levelId, round);
+    if (state.unlocked > before) freshLevel = state.unlocked;
+  }
+  saveState(storage, state);
 
   switch (result.event) {
     case 'correct':
@@ -311,13 +322,7 @@ function starsWord(n) {
   return `${n} hvězdiček`;
 }
 
-async function finish() {
-  const f = flow;
-  const before = state.unlocked;
-  state = applyRound(state, levelId, round);
-  saveState(storage, state);
-  if (state.unlocked > before) freshLevel = state.unlocked;
-
+function finish() {
   const box = $('end-stars');
   box.replaceChildren();
   for (let i = 0; i < round.stars; i++) {
@@ -328,8 +333,7 @@ async function finish() {
   show('end');
   sfx.fanfare();
   const earned = round.stars > 0 ? `Hotovo! Máš ${starsWord(round.stars)}.` : 'Hotovo! Zkusíme to znovu.';
-  await speech.speak(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
-  if (f !== flow) return;
+  speech.speak(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
 }
 
 // --- ovládání -----------------------------------------------------------
@@ -352,8 +356,12 @@ $('btn-again').addEventListener('click', () => startLevel(levelId, false));
     e.preventDefault();
     if (busy || demoRunning || !round || round.done) return;
     btn.classList.add('holding');
+    const f = flow;
+    const index = round.index;
     timer = setTimeout(() => {
       cancel();
+      // mezitím se mohlo odejít nebo přejít na další otázku
+      if (f !== flow || busy || demoRunning || !round || round.done || round.index !== index) return;
       turn++; // právě běžící poslech se zahodí
       speech.stopListening();
       handle('parent');

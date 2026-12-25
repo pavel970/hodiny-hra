@@ -24,10 +24,15 @@ export function saveState(storage, state) {
   }
 }
 
-export function applyRound(state, levelId, round) {
+// Hvězdičky se připisují hned po každé odpovědi, aby se neztratily odchodem z kola.
+export function addStars(state, count) {
+  return { ...state, stars: state.stars + Math.max(0, count) };
+}
+
+export function unlockNext(state, levelId, round) {
   const passed = round.firstTry >= 4;
   return {
-    stars: state.stars + round.stars,
+    ...state,
     unlocked: passed ? Math.max(state.unlocked, Math.min(levelId + 1, MAX_LEVEL)) : state.unlocked,
   };
 }
