@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, generateRound, demoTimes } from '../src/core/levels.js';
+import { LEVELS, generateRound, demoTimes, helpTimes } from '../src/core/levels.js';
 
 test('kolo má 5 různých časů správného typu', () => {
   for (const id of [1, 2, 3, 4]) {
@@ -20,7 +20,11 @@ test('level 5 má každý typ aspoň jednou', () => {
   }
 });
 test('ukázka', () => {
-  assert.equal(demoTimes(2).length, 3);
+  assert.equal(demoTimes(2).length, 2);
   assert.ok(demoTimes(2).every(t => t.m === 30));
   assert.deepEqual(demoTimes(5), []);
+});
+test('nápověda má příklady pro každý level, v levelu 5 všechny čtyři typy', () => {
+  assert.deepEqual(helpTimes(2), demoTimes(2));
+  assert.deepEqual(helpTimes(5).map(t => t.m), [0, 30, 15, 45]);
 });

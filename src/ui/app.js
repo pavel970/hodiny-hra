@@ -2,10 +2,11 @@
 
 import { timeToSentence } from '../core/phrase.js';
 import { judge } from '../core/parse.js';
-import { LEVELS, generateRound, demoTimes } from '../core/levels.js';
+import { LEVELS, generateRound, demoTimes, helpTimes } from '../core/levels.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
 import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
-import { renderClock } from './clock.js';
+import { introSteps, explainTime } from '../core/explain.js';
+import { renderClock, focusClock } from './clock.js';
 import * as speech from '../platform/speech.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,6 +87,7 @@ function leave() {
   speech.stopSpeaking();
   speech.stopListening();
   $('screen-play').classList.remove('demo');
+  focusClock($('clock'));
 }
 
 const EXAMPLE = { 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
@@ -188,13 +190,13 @@ async function startLevel(id, withDemo) {
 
   const demo = withDemo ? demoTimes(id) : [];
   if (demo.length) {
-    await runDemo(demo, f);
+    await runDemo(demo, f, { intro: id === 1 });
     if (f !== flow) return;
   }
   ask(f);
 }
 
-async function runDemo(times, f) {
+async function runDemo(times, f, { intro = false } = {}) {
   demoRunning = true;
   demoSkipped = false;
   $('screen-play').classList.add('demo');
@@ -204,15 +206,26 @@ async function runDemo(times, f) {
   const pause = async (ms) => {
     for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
   };
+  // jeden krok vysvětlení: zvýrazní ručičku a číslo a řekne k tomu větu
+  const explain = async (steps) => {
+    for (const step of steps) {
+      if (!running()) return;
+      focusClock($('clock'), step);
+      await speech.speak(step.text);
+      await pause(300);
+    }
+  };
   await speech.speak('Podívej se a poslouchej.');
+  if (intro) await explain(introSteps());
   for (const t of times) {
     if (!running()) break;
+    focusClock($('clock'));
     renderClock($('clock'), t.h, t.m, { animate: true });
     await pause(900);
-    if (!running()) break;
-    await speech.speak(`${timeToSentence(t.h, t.m)}.`);
-    await pause(500);
+    await explain(explainTime(t.h, t.m));
+    await pause(400);
   }
+  focusClock($('clock'));
   if (f !== flow) return;
   demoRunning = false;
   $('screen-play').classList.remove('demo');
@@ -276,6 +289,14 @@ async function handle(outcome) {
       break;
     case 'reveal':
       sfx.soft();
+      // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
+      for (const step of explainTime(q.h, q.m).slice(0, 2)) {
+        if (f !== flow) break;
+        focusClock($('clock'), step);
+        await speech.speak(step.text);
+      }
+      if (f !== flow) break;
+      focusClock($('clock'));
       await speech.speak(`${sentence}. Řekni to po mně.`);
       break;
     case 'skip':
@@ -342,6 +363,15 @@ $('btn-mic').addEventListener('click', onMic);
 $('btn-say').addEventListener('click', () => {
   if (listening || busy || demoRunning) return;
   speech.speak(promptText());
+});
+// žárovka: znovu vysvětlí ručičky na příkladech a vrátí se k otázce
+$('btn-help').addEventListener('click', async () => {
+  if (listening || busy || demoRunning || !round || round.done) return;
+  const f = flow;
+  speech.stopSpeaking();
+  await runDemo(helpTimes(levelId), f, { intro: true });
+  if (f !== flow) return;
+  ask(f);
 });
 $('btn-home').addEventListener('click', showMap);
 $('btn-map').addEventListener('click', showMap);

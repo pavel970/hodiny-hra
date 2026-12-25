@@ -31,5 +31,11 @@ export function generateRound(levelId, rng = Math.random) {
 export function demoTimes(levelId) {
   const { minutes } = LEVELS[levelId - 1];
   if (minutes.length !== 1) return [];
-  return [3, 7, 10].map((h) => ({ h, m: minutes[0] }));
+  return [3, 8].map((h) => ({ h, m: minutes[0] }));
+}
+
+// Příklady pro tlačítko nápovědy; v levelu 5 po jednom od každého typu.
+export function helpTimes(levelId) {
+  const demo = demoTimes(levelId);
+  return demo.length ? demo : [0, 30, 15, 45].map((m) => ({ h: 3, m }));
 }

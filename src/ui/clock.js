@@ -27,7 +27,7 @@ function build(svg, numbers) {
       const a = (n * 30 * Math.PI) / 180;
       const text = el('text', {
         class: 'clock-number', x: (Math.sin(a) * 66).toFixed(2), y: (-Math.cos(a) * 66).toFixed(2),
-        'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'text-anchor': 'middle', 'dominant-baseline': 'central', 'data-n': n,
       });
       text.textContent = String(n);
       svg.append(text);
@@ -38,6 +38,16 @@ function build(svg, numbers) {
   const minute = el('line', { class: 'clock-hand clock-minute', x1: 0, y1: 10, x2: 0, y2: numbers ? -52 : -62 });
   svg.append(hour, minute, el('circle', { class: 'clock-pin', r: 5 }));
   svg._hands = { hour, minute, angles: null };
+}
+
+// Zvýrazní jednu ručičku (druhá zbledne) a případně rozsvítí číslo na ciferníku.
+// hand: 'hour' | 'minute' | cokoli jiného = obě stejně
+export function focusClock(svg, { hand = 'both', number = null } = {}) {
+  svg.classList.toggle('focus-hour', hand === 'hour');
+  svg.classList.toggle('focus-minute', hand === 'minute');
+  for (const text of svg.querySelectorAll('.clock-number')) {
+    text.classList.toggle('hot', number !== null && Number(text.dataset.n) === number);
+  }
 }
 
 // nejbližší otočení dopředu, aby ručičky při animaci necouvaly
