@@ -14,6 +14,12 @@ function hourWord(h) {
   return 'hodin';
 }
 
+// Celá věta: „Jsou tři hodiny", „Je půl čtvrté".
+export function timeToSentence(h, m) {
+  const verb = m === 0 && h >= 2 && h <= 4 ? 'Jsou' : 'Je';
+  return `${verb} ${timeToPhrase(h, m)}`;
+}
+
 export function timeToPhrase(h, m) {
   const n = nextHour(h) - 1;
   switch (m) {

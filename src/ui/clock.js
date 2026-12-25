@@ -1,0 +1,60 @@
+// Ciferník jako SVG. Očekává viewBox="-100 -100 200 200".
+
+const NS = 'http://www.w3.org/2000/svg';
+
+export function handAngles(h, m) {
+  return { hour: (h % 12) * 30 + m * 0.5, minute: m * 6 };
+}
+
+function el(name, attrs) {
+  const node = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function build(svg, numbers) {
+  svg.replaceChildren();
+  svg.append(el('circle', { class: 'clock-rim', r: 97 }));
+  svg.append(el('circle', { class: 'clock-face', r: 88 }));
+  for (let i = 0; i < 12; i++) {
+    svg.append(el('line', {
+      class: 'clock-tick', x1: 0, y1: numbers ? -86 : -84, x2: 0, y2: numbers ? -80 : -68,
+      transform: `rotate(${i * 30})`,
+    }));
+  }
+  if (numbers) {
+    for (let n = 1; n <= 12; n++) {
+      const a = (n * 30 * Math.PI) / 180;
+      const text = el('text', {
+        class: 'clock-number', x: (Math.sin(a) * 66).toFixed(2), y: (-Math.cos(a) * 66).toFixed(2),
+        'text-anchor': 'middle', 'dominant-baseline': 'central',
+      });
+      text.textContent = String(n);
+      svg.append(text);
+    }
+  }
+  const hour = el('line', { class: 'clock-hand clock-hour', x1: 0, y1: 8, x2: 0, y2: -40 });
+  const minute = el('line', { class: 'clock-hand clock-minute', x1: 0, y1: 10, x2: 0, y2: -62 });
+  svg.append(hour, minute, el('circle', { class: 'clock-pin', r: 5 }));
+  svg._hands = { hour, minute, angles: null };
+}
+
+// nejbližší otočení dopředu, aby ručičky při animaci necouvaly
+function forward(previous, target) {
+  if (previous === null) return target;
+  const delta = (((target - previous) % 360) + 360) % 360;
+  return previous + delta;
+}
+
+export function renderClock(svg, h, m, { animate = false, numbers = true } = {}) {
+  if (!svg._hands) build(svg, numbers);
+  const hands = svg._hands;
+  const target = handAngles(h, m);
+  const next = animate && hands.angles
+    ? { hour: forward(hands.angles.hour, target.hour), minute: forward(hands.angles.minute, target.minute) }
+    : target;
+  svg.classList.toggle('clock-animate', Boolean(animate && hands.angles));
+  hands.hour.style.transform = `rotate(${next.hour}deg)`;
+  hands.minute.style.transform = `rotate(${next.minute}deg)`;
+  hands.angles = next;
+}

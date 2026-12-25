@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timeToPhrase } from '../src/core/phrase.js';
+import { timeToPhrase, timeToSentence } from '../src/core/phrase.js';
+
+test('celá věta má správné sloveso', () => {
+  assert.equal(timeToSentence(1, 0), 'Je jedna hodina');
+  assert.equal(timeToSentence(3, 0), 'Jsou tři hodiny');
+  assert.equal(timeToSentence(5, 0), 'Je pět hodin');
+  assert.equal(timeToSentence(3, 30), 'Je půl čtvrté');
+  assert.equal(timeToSentence(3, 15), 'Je čtvrt na čtyři');
+  assert.equal(timeToSentence(3, 45), 'Je tři čtvrtě na čtyři');
+});
 
 test('celé hodiny se správným tvarem slova hodina', () => {
   assert.equal(timeToPhrase(1, 0), 'jedna hodina');
