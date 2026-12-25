@@ -1,0 +1,378 @@
+// Obrazovky a propojení hry.
+
+import { timeToSentence } from '../core/phrase.js';
+import { judge } from '../core/parse.js';
+import { LEVELS, generateRound, demoTimes } from '../core/levels.js';
+import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
+import { loadState, saveState, applyRound } from '../core/storage.js';
+import { renderClock } from './clock.js';
+import * as speech from '../platform/speech.js';
+
+const $ = (id) => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+
+// --- stav ---------------------------------------------------------------
+
+const storage = (() => {
+  try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; }
+})();
+
+let state = loadState(storage);
+let levelId = 1;
+let round = null;
+let flow = 0;        // mění se při každém přechodu; staré asynchronní kroky podle něj poznají, že mají skončit
+let turn = 0;        // mění se při každé vyhodnocené odpovědi
+let busy = false;    // hra právě mluví nebo vyhodnocuje
+let listening = false;
+let demoRunning = false;
+let freshLevel = null;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function icon(name) {
+  const svg = document.createElementNS(SVG, 'svg');
+  const use = document.createElementNS(SVG, 'use');
+  use.setAttribute('href', `#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+// --- zvuky --------------------------------------------------------------
+
+let audio = null;
+function tone(freq, start, length, volume = 0.18) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    const t = audio.currentTime + start;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  } catch { /* bez zvuku se dá hrát */ }
+}
+const sfx = {
+  success() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.28)); },
+  soft() { tone(330, 0, 0.25, 0.1); },
+  fanfare() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.35)); },
+};
+
+// --- hlášky pro rodiče --------------------------------------------------
+
+function notice(text) {
+  $('notice-text').textContent = text;
+  $('notice').hidden = false;
+  $('notice-ok').focus();
+}
+$('notice-ok').addEventListener('click', () => { $('notice').hidden = true; });
+
+// --- obrazovky ----------------------------------------------------------
+
+function show(name) {
+  for (const s of ['map', 'play', 'end']) $(`screen-${s}`).hidden = s !== name;
+}
+
+function leave() {
+  flow++;
+  busy = false;
+  demoRunning = false;
+  speech.stopSpeaking();
+  speech.stopListening();
+  $('screen-play').classList.remove('demo');
+}
+
+const EXAMPLE = { 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
+
+function showMap() {
+  leave();
+  $('map-stars').textContent = state.stars;
+  const box = $('levels');
+  box.replaceChildren();
+  for (const { id } of LEVELS) {
+    const locked = id > state.unlocked;
+    const btn = document.createElement('button');
+    btn.className = 'level';
+    btn.disabled = locked;
+    btn.setAttribute('aria-label', locked ? `Úroveň ${id}, zamčeno` : `Úroveň ${id}`);
+    if (id === freshLevel) btn.classList.add('fresh');
+
+    const mini = document.createElementNS(SVG, 'svg');
+    mini.setAttribute('viewBox', '-100 -100 200 200');
+    mini.classList.add('clock');
+    renderClock(mini, ...EXAMPLE[id], { numbers: false });
+
+    const number = document.createElement('span');
+    number.className = 'level-number';
+    number.textContent = id;
+
+    btn.append(mini, number);
+    if (locked) {
+      const lock = icon('i-lock');
+      lock.classList.add('level-lock');
+      btn.append(lock);
+    } else {
+      btn.addEventListener('click', () => startLevel(id, true));
+    }
+    box.append(btn);
+  }
+  freshLevel = null;
+  show('map');
+}
+
+function renderDots() {
+  const dots = $('dots');
+  if (dots.children.length !== round.questions.length) {
+    dots.replaceChildren(...round.questions.map(() => {
+      const d = document.createElement('span');
+      d.className = 'dot';
+      return d;
+    }));
+  }
+  [...dots.children].forEach((d, i) => d.classList.toggle('current', !round.done && i === round.index));
+}
+function markDot(index, kind) {
+  $('dots').children[index]?.classList.add(kind);
+}
+function resetDots() {
+  $('dots').replaceChildren();
+}
+
+function updateStars() {
+  $('play-stars').textContent = state.stars + (round?.stars ?? 0);
+}
+
+function burst(count) {
+  const box = $('burst');
+  for (let i = 0; i < count * 3; i++) {
+    const star = icon('i-star');
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 90 + Math.random() * 90;
+    star.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    star.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+    star.style.animationDelay = `${i * 40}ms`;
+    box.append(star);
+    setTimeout(() => star.remove(), 1400);
+  }
+}
+
+function wobble() {
+  const wrap = $('clock-wrap');
+  wrap.classList.remove('wobble');
+  void wrap.offsetWidth;
+  wrap.classList.add('wobble');
+}
+
+function setWaiting(on) {
+  busy = on;
+  $('btn-mic').classList.toggle('waiting', on);
+}
+
+// --- průběh hry ---------------------------------------------------------
+
+async function startLevel(id, withDemo) {
+  leave();
+  const f = flow;
+  levelId = id;
+  round = createRound(generateRound(id));
+  resetDots();
+  renderDots();
+  updateStars();
+  show('play');
+
+  const demo = withDemo ? demoTimes(id) : [];
+  if (demo.length) {
+    await runDemo(demo, f);
+    if (f !== flow) return;
+  }
+  ask(f);
+}
+
+async function runDemo(times, f) {
+  demoRunning = true;
+  $('screen-play').classList.add('demo');
+  renderClock($('clock'), times[0].h, times[0].m);
+  const running = () => f === flow && demoRunning;
+  // čekání, které skončí hned, jakmile se ukázka přeskočí
+  const pause = async (ms) => {
+    for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
+  };
+  await speech.speak('Podívej se a poslouchej.');
+  for (const t of times) {
+    if (!running()) break;
+    renderClock($('clock'), t.h, t.m, { animate: true });
+    await pause(900);
+    if (!running()) break;
+    await speech.speak(`${timeToSentence(t.h, t.m)}.`);
+    await pause(500);
+  }
+  if (f !== flow) return;
+  demoRunning = false;
+  $('screen-play').classList.remove('demo');
+}
+
+// ťuknutí na hodiny ukázku přeskočí
+$('clock-wrap').addEventListener('click', () => {
+  if (demoRunning) {
+    demoRunning = false;
+    speech.stopSpeaking();
+  }
+});
+
+function promptText() {
+  const q = currentQuestion(round);
+  if (!q) return '';
+  return round.phase === 'repeat' ? `${timeToSentence(q.h, q.m)}. Řekni to po mně.` : 'Kolik je hodin?';
+}
+
+async function ask(f) {
+  const q = currentQuestion(round);
+  if (!q) return;
+  renderDots();
+  renderClock($('clock'), q.h, q.m, { animate: true });
+  setWaiting(false);
+  await speech.speak(promptText());
+}
+
+async function handle(outcome) {
+  const q = currentQuestion(round);
+  if (!q || busy) return;
+  const f = flow;
+  turn++;
+  const index = round.index;
+  const result = answer(round, outcome);
+  round = result.round;
+  const sentence = timeToSentence(q.h, q.m);
+  setWaiting(true);
+
+  switch (result.event) {
+    case 'correct':
+      sfx.success();
+      burst(result.starsWon);
+      markDot(index, result.starsWon === 2 ? 'gold' : 'ok');
+      updateStars();
+      await speech.speak(`Výborně! ${sentence}.`);
+      break;
+    case 'retry':
+      sfx.soft();
+      wobble();
+      await speech.speak('Zkus to ještě jednou.');
+      break;
+    case 'reveal':
+      sfx.soft();
+      await speech.speak(`${sentence}. Řekni to po mně.`);
+      break;
+    case 'skip':
+      markDot(index, 'miss');
+      await speech.speak(`${sentence}.`);
+      break;
+    default: // again
+      await speech.speak('Neslyšela jsem tě. Řekni to znovu.');
+  }
+
+  if (f !== flow) return;
+  setWaiting(false);
+  if (round.done) return finish();
+  if (result.event === 'correct' || result.event === 'skip') ask(f);
+}
+
+const LISTEN_ERRORS = {
+  denied: 'Hra potřebuje mikrofon. Povolte ho prosím v nastavení prohlížeče pro tuto stránku.',
+  network: 'Rozpoznávání hlasu potřebuje internet. Zkontrolujte prosím připojení.',
+  other: 'Poslech se nepodařilo spustit. Zkuste to prosím znovu.',
+};
+
+async function onMic() {
+  if (listening || busy || demoRunning || !round || round.done) return;
+  const f = flow;
+  const t = turn;
+  listening = true;
+  $('btn-mic').classList.add('listening');
+  const result = await speech.listen();
+  listening = false;
+  $('btn-mic').classList.remove('listening');
+  // mezitím se odešlo z obrazovky, nebo odpověď uznal rodič
+  if (f !== flow || t !== turn) return;
+  if (result.error) {
+    if (LISTEN_ERRORS[result.error]) notice(LISTEN_ERRORS[result.error]);
+    return;
+  }
+  handle(judge(result.alternatives, currentQuestion(round)));
+}
+
+function starsWord(n) {
+  if (n === 1) return 'jednu hvězdičku';
+  if (n >= 2 && n <= 4) return `${n} hvězdičky`;
+  return `${n} hvězdiček`;
+}
+
+async function finish() {
+  const f = flow;
+  const before = state.unlocked;
+  state = applyRound(state, levelId, round);
+  saveState(storage, state);
+  if (state.unlocked > before) freshLevel = state.unlocked;
+
+  const box = $('end-stars');
+  box.replaceChildren();
+  for (let i = 0; i < round.stars; i++) {
+    const star = icon('i-star');
+    star.style.animationDelay = `${i * 90}ms`;
+    box.append(star);
+  }
+  show('end');
+  sfx.fanfare();
+  const earned = round.stars > 0 ? `Hotovo! Máš ${starsWord(round.stars)}.` : 'Hotovo! Zkusíme to znovu.';
+  await speech.speak(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
+  if (f !== flow) return;
+}
+
+// --- ovládání -----------------------------------------------------------
+
+$('btn-mic').addEventListener('click', onMic);
+$('btn-say').addEventListener('click', () => {
+  if (listening || busy || demoRunning) return;
+  speech.speak(promptText());
+});
+$('btn-home').addEventListener('click', showMap);
+$('btn-map').addEventListener('click', showMap);
+$('btn-again').addEventListener('click', () => startLevel(levelId, false));
+
+// tlačítko pro rodiče: uzná odpověď až po podržení
+{
+  const btn = $('btn-parent');
+  let timer = null;
+  const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (busy || demoRunning || !round || round.done) return;
+    btn.classList.add('holding');
+    timer = setTimeout(() => {
+      cancel();
+      turn++; // právě běžící poslech se zahodí
+      speech.stopListening();
+      handle('parent');
+    }, 1000);
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(type, cancel);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// --- start --------------------------------------------------------------
+
+showMap();
+
+if (!speech.support().listen) {
+  notice('Odpovídání hlasem funguje jen v prohlížeči Chrome. Otevřete prosím hru v Chromu.');
+} else {
+  speech.hasCzechVoice().then((ok) => {
+    if (ok === false && $('notice').hidden) {
+      notice('V telefonu chybí český hlas, hra proto nemusí mluvit česky. Doinstalujete ho v nastavení telefonu (Převod textu na řeč).');
+    }
+  });
+}

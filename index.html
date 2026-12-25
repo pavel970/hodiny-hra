@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#7cc8f5">
+  <title>Hodiny</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15z"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5V20h-5.5v-5.5h-6V20H3.5z"/></symbol>
+      <symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M19.5 3.5v5h-5z"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <main id="app">
+    <section id="screen-map" class="screen">
+      <header class="topbar">
+        <span></span>
+        <div class="stars"><svg><use href="#i-star"/></svg><span id="map-stars">0</span></div>
+      </header>
+      <div id="levels" class="levels"></div>
+    </section>
+
+    <section id="screen-play" class="screen" hidden>
+      <header class="topbar">
+        <button id="btn-home" class="icon-btn" aria-label="Zpět na mapu"><svg><use href="#i-home"/></svg></button>
+        <div id="dots" class="dots"></div>
+        <div class="stars"><svg><use href="#i-star"/></svg><span id="play-stars">0</span></div>
+      </header>
+      <div class="clock-wrap" id="clock-wrap">
+        <svg id="clock" class="clock" viewBox="-100 -100 200 200" role="img" aria-label="Hodiny"></svg>
+        <div id="burst" class="burst" aria-hidden="true"></div>
+      </div>
+      <div class="controls">
+        <button id="btn-say" class="round-btn say" aria-label="Zopakovat otázku"><svg><use href="#i-speaker"/></svg></button>
+        <button id="btn-mic" class="round-btn mic" aria-label="Odpovědět hlasem"><svg><use href="#i-mic"/></svg></button>
+      </div>
+      <button id="btn-parent" class="parent-btn" aria-label="Pro rodiče: podržením uznat odpověď"><svg><use href="#i-check"/></svg></button>
+    </section>
+
+    <section id="screen-end" class="screen" hidden>
+      <div id="end-stars" class="end-stars"></div>
+      <div class="controls">
+        <button id="btn-again" class="round-btn say" aria-label="Hrát znovu"><svg><use href="#i-again"/></svg></button>
+        <button id="btn-map" class="round-btn mic" aria-label="Na mapu"><svg><use href="#i-home"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <div id="notice" class="notice" hidden role="alertdialog" aria-labelledby="notice-text">
+    <div class="notice-box">
+      <p class="notice-label">Pro rodiče</p>
+      <p id="notice-text"></p>
+      <button id="notice-ok">Rozumím</button>
+    </div>
+  </div>
+
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

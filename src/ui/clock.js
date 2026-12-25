@@ -33,8 +33,9 @@ function build(svg, numbers) {
       svg.append(text);
     }
   }
-  const hour = el('line', { class: 'clock-hand clock-hour', x1: 0, y1: 8, x2: 0, y2: -40 });
-  const minute = el('line', { class: 'clock-hand clock-minute', x1: 0, y1: 10, x2: 0, y2: -62 });
+  // velká ručička končí před čísly, aby je nezakrývala
+  const hour = el('line', { class: 'clock-hand clock-hour', x1: 0, y1: 8, x2: 0, y2: -34 });
+  const minute = el('line', { class: 'clock-hand clock-minute', x1: 0, y1: 10, x2: 0, y2: numbers ? -52 : -62 });
   svg.append(hour, minute, el('circle', { class: 'clock-pin', r: 5 }));
   svg._hands = { hour, minute, angles: null };
 }

@@ -1,0 +1,14 @@
+{
+  "name": "Hodiny",
+  "short_name": "Hodiny",
+  "lang": "cs",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#7cc8f5",
+  "theme_color": "#7cc8f5",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
