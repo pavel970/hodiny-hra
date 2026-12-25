@@ -34,8 +34,3 @@ export function demoTimes(levelId) {
   return [3, 8].map((h) => ({ h, m: minutes[0] }));
 }
 
-// Příklady pro tlačítko nápovědy; v levelu 5 po jednom od každého typu.
-export function helpTimes(levelId) {
-  const demo = demoTimes(levelId);
-  return demo.length ? demo : [0, 30, 15, 45].map((m) => ({ h: 3, m }));
-}

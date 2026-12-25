@@ -64,6 +64,10 @@ export function renderClock(svg, h, m, { animate = false, numbers = true } = {})
   const next = animate && hands.angles
     ? { hour: forward(hands.angles.hour, target.hour), minute: forward(hands.angles.minute, target.minute) }
     : target;
+  // z celé hodiny na další celou: velká ručička oběhne celé kolo, jako na opravdových hodinách
+  if (animate && hands.angles && next.minute === hands.angles.minute && next.hour !== hands.angles.hour) {
+    next.minute += 360;
+  }
   svg.classList.toggle('clock-animate', Boolean(animate && hands.angles));
   hands.hour.style.transform = `rotate(${next.hour}deg)`;
   hands.minute.style.transform = `rotate(${next.minute}deg)`;

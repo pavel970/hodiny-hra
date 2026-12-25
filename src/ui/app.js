@@ -2,10 +2,10 @@
 
 import { timeToSentence } from '../core/phrase.js';
 import { judge } from '../core/parse.js';
-import { LEVELS, generateRound, demoTimes, helpTimes } from '../core/levels.js';
+import { LEVELS, generateRound } from '../core/levels.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
 import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
-import { introSteps, explainTime } from '../core/explain.js';
+import { explainTime, lessonSteps } from '../core/explain.js';
 import { renderClock, focusClock } from './clock.js';
 import * as speech from '../platform/speech.js';
 
@@ -188,44 +188,45 @@ async function startLevel(id, withDemo) {
   updateStars();
   show('play');
 
-  const demo = withDemo ? demoTimes(id) : [];
-  if (demo.length) {
-    await runDemo(demo, f, { intro: id === 1 });
+  // level 5 jen opakuje, ukázku má až na vyžádání pod žárovkou
+  if (withDemo && id < 5) {
+    await runDemo(lessonSteps(id, { intro: id === 1 }), f);
     if (f !== flow) return;
   }
   ask(f);
 }
 
-async function runDemo(times, f, { intro = false } = {}) {
+// Přehraje lekci krok za krokem: přesune ručičky, zvýrazní a řekne větu.
+async function runDemo(steps, f) {
+  if (!steps.length) return;
   demoRunning = true;
   demoSkipped = false;
+  const clock = $('clock');
   $('screen-play').classList.add('demo');
-  renderClock($('clock'), times[0].h, times[0].m);
+  clock.style.setProperty('--sweep', '1.4s'); // ručičky jedou pomaleji, aby je dítě stihlo sledovat
+  renderClock(clock, steps[0].at.h, steps[0].at.m);
   const running = () => f === flow && !demoSkipped;
   // čekání, které skončí hned, jakmile se ukázka přeskočí
   const pause = async (ms) => {
     for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
   };
-  // jeden krok vysvětlení: zvýrazní ručičku a číslo a řekne k tomu větu
-  const explain = async (steps) => {
-    for (const step of steps) {
-      if (!running()) return;
-      focusClock($('clock'), step);
-      await speech.speak(step.text);
-      await pause(300);
-    }
-  };
   await speech.speak('Podívej se a poslouchej.');
-  if (intro) await explain(introSteps());
-  for (const t of times) {
+  let shown = steps[0].at;
+  for (const step of steps) {
     if (!running()) break;
-    focusClock($('clock'));
-    renderClock($('clock'), t.h, t.m, { animate: true });
-    await pause(900);
-    await explain(explainTime(t.h, t.m));
-    await pause(400);
+    if (step.at.h !== shown.h || step.at.m !== shown.m) {
+      focusClock(clock);
+      renderClock(clock, step.at.h, step.at.m, { animate: true });
+      shown = step.at;
+      await pause(step.quick ? 700 : 1500);
+      if (!running()) break;
+    }
+    focusClock(clock, step);
+    await speech.speak(step.text);
+    await pause(step.quick ? 150 : 350);
   }
-  focusClock($('clock'));
+  focusClock(clock);
+  clock.style.removeProperty('--sweep');
   if (f !== flow) return;
   demoRunning = false;
   $('screen-play').classList.remove('demo');
@@ -369,7 +370,7 @@ $('btn-help').addEventListener('click', async () => {
   if (listening || busy || demoRunning || !round || round.done) return;
   const f = flow;
   speech.stopSpeaking();
-  await runDemo(helpTimes(levelId), f, { intro: true });
+  await runDemo(lessonSteps(levelId, { intro: true }), f);
   if (f !== flow) return;
   ask(f);
 });
