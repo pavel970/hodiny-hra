@@ -16,6 +16,8 @@ function build(svg, numbers) {
   svg.replaceChildren();
   svg.append(el('circle', { class: 'clock-rim', r: 97 }));
   svg.append(el('circle', { class: 'clock-face', r: 88 }));
+  // díl ciferníku, který velká ručička už ujela (jako kus pizzy); ukazuje se jen při vysvětlování
+  svg.append(el('path', { class: 'clock-slice', d: '' }));
   for (let i = 0; i < 12; i++) {
     svg.append(el('line', {
       class: 'clock-tick', x1: 0, y1: numbers ? -86 : -84, x2: 0, y2: numbers ? -80 : -68,
@@ -42,9 +44,17 @@ function build(svg, numbers) {
   svg._hands = { hour, minute, angles: null };
 }
 
+// výseč od dvanáctky po směru ručiček; m = 15, 30 nebo 45
+function slicePath(m, r = 88) {
+  if (!m) return '';
+  const a = (m * 6 * Math.PI) / 180;
+  return `M0 0 L0 ${-r} A${r} ${r} 0 ${m > 30 ? 1 : 0} 1 ${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)} Z`;
+}
+
 // Zvýrazní jednu ručičku (druhá zbledne) a případně rozsvítí číslo na ciferníku.
 // hand: 'hour' | 'minute' | cokoli jiného = obě stejně
-export function focusClock(svg, { hand = 'both', number = null } = {}) {
+export function focusClock(svg, { hand = 'both', number = null, slice = null } = {}) {
+  svg.querySelector('.clock-slice')?.setAttribute('d', slicePath(slice));
   svg.classList.toggle('focus-hour', hand === 'hour');
   svg.classList.toggle('focus-minute', hand === 'minute');
   for (const text of svg.querySelectorAll('.clock-number')) {

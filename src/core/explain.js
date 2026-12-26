@@ -3,7 +3,8 @@
 // rozsvítit (number) a co k tomu říct (text).
 
 import { timeToPhrase, timeToSentence, NOMINATIVE } from './phrase.js';
-import { demoTimes, NUMBERS_LEVEL } from './levels.js';
+import { demoTimes, NUMBERS_LEVEL, FRACTIONS_LEVEL } from './levels.js';
+import { fractionLesson } from './fractions.js';
 import { HOURS_EN } from './en.js';
 
 // „ukazuje na trojku"
@@ -16,9 +17,9 @@ const SMALL = 'Malá červená ručička';
 
 const MINUTE_HAND = {
   0: { number: 12, text: `${BIG} ukazuje nahoru na dvanáctku. To je celá hodina.` },
-  15: { number: 3, text: `${BIG} ukazuje doprava na trojku. To je čtvrt.` },
-  30: { number: 6, text: `${BIG} ukazuje dolů na šestku. To je půl.` },
-  45: { number: 9, text: `${BIG} ukazuje doleva na devítku. To je tři čtvrtě.` },
+  15: { number: 3, slice: 15, text: `${BIG} ukazuje doprava na trojku. To je čtvrt.` },
+  30: { number: 6, slice: 30, text: `${BIG} ukazuje dolů na šestku. To je půl.` },
+  45: { number: 9, slice: 45, text: `${BIG} ukazuje doleva na devítku. To je tři čtvrtě.` },
 };
 const HOW_FAR = { 15: 'Ušla jen kousek.', 30: 'Je v půlce cesty.', 45: 'Už je skoro tam.' };
 
@@ -27,9 +28,9 @@ const BIG_EN = 'The big blue hand';
 const SMALL_EN = 'The little red hand';
 const MINUTE_HAND_EN = {
   0: { number: 12, text: `${BIG_EN} points up at twelve. That means o'clock.` },
-  15: { number: 3, text: `${BIG_EN} points right at three. That means quarter past.` },
-  30: { number: 6, text: `${BIG_EN} points down at six. That means half past.` },
-  45: { number: 9, text: `${BIG_EN} points left at nine. That means quarter to.` },
+  15: { number: 3, slice: 15, text: `${BIG_EN} points right at three. That means quarter past.` },
+  30: { number: 6, slice: 30, text: `${BIG_EN} points down at six. That means half past.` },
+  45: { number: 9, slice: 45, text: `${BIG_EN} points left at nine. That means quarter to.` },
 };
 
 // v angličtině se „past" vztahuje k hodině, kterou malá ručička už minula
@@ -127,6 +128,7 @@ function countNumbers(lang) {
 
 export function lessonSteps(levelId, { intro = false, lang = 'cs' } = {}) {
   if (levelId === NUMBERS_LEVEL) return countNumbers(lang);
+  if (levelId === FRACTIONS_LEVEL) return fractionLesson(lang);
   const opening = intro ? placed({ h: 10, m: 10 }, introSteps(lang)) : [];
   const times = demoTimes(levelId);
   let body;

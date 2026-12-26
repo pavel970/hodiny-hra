@@ -17,7 +17,7 @@ test('celá hodina: velká na dvanáctce, malá na čísle hodiny', () => {
 });
 test('půl: velká na šestce, malá jde k další hodině', () => {
   assert.deepEqual(explainTime(3, 30), [
-    { hand: 'minute', number: 6, text: 'Velká modrá ručička ukazuje dolů na šestku. To je půl.' },
+    { hand: 'minute', number: 6, slice: 30, text: 'Velká modrá ručička ukazuje dolů na šestku. To je půl.' },
     { hand: 'hour', number: 4, text: 'Malá červená ručička jde ke čtyřce. Je v půlce cesty.' },
     { hand: 'both', number: null, text: 'Je půl čtvrté.' },
   ]);

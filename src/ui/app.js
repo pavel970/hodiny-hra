@@ -2,7 +2,9 @@
 
 import { timeToSentence, numberSentence } from '../core/phrase.js';
 import { judge } from '../core/parse.js';
-import { LEVELS, NUMBERS_LEVEL, generateRound } from '../core/levels.js';
+import { LEVELS, NUMBERS_LEVEL, FRACTIONS_LEVEL, generateRound } from '../core/levels.js';
+import { judgeFraction, foodSentence, foodQuestion, foodOf } from '../core/fractions.js';
+import { renderFood } from './food.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
 import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
 import { explainTime, lessonSteps } from '../core/explain.js';
@@ -150,24 +152,31 @@ function showMap() {
   $('map-stars').textContent = state.stars;
   const box = $('levels');
   box.replaceChildren();
-  for (const { id } of [{ id: NUMBERS_LEVEL }, ...LEVELS]) {
+  // dvě úvodní úrovně (čísla a díly) jsou vždy otevřené, pak hodiny
+  const order = [NUMBERS_LEVEL, FRACTIONS_LEVEL, ...LEVELS.map((l) => l.id)];
+  for (const [position, id] of order.entries()) {
     const locked = id > state.unlocked;
     const btn = document.createElement('button');
     btn.className = 'level';
     btn.disabled = locked;
     // úrovně se dítěti číslují od jedničky, úvodní čísla jsou první
-    btn.setAttribute('aria-label', locked ? `Úroveň ${id + 1}, zamčeno` : `Úroveň ${id + 1}`);
+    btn.setAttribute('aria-label', locked ? `Úroveň ${position + 1}, zamčeno` : `Úroveň ${position + 1}`);
     if (id === freshLevel) btn.classList.add('fresh');
 
     const mini = document.createElementNS(SVG, 'svg');
     mini.setAttribute('viewBox', '-100 -100 200 200');
     mini.classList.add('clock');
-    renderClock(mini, ...EXAMPLE[id], { numbers: id === NUMBERS_LEVEL });
-    if (id === NUMBERS_LEVEL) setNumbersMode(mini, true);
+    if (id === FRACTIONS_LEVEL) {
+      mini.classList.replace('clock', 'food');
+      renderFood(mini, 'pizza', 45);
+    } else {
+      renderClock(mini, ...EXAMPLE[id], { numbers: id === NUMBERS_LEVEL });
+      if (id === NUMBERS_LEVEL) setNumbersMode(mini, true);
+    }
 
     const number = document.createElement('span');
     number.className = 'level-number';
-    number.textContent = id + 1;
+    number.textContent = position + 1;
 
     btn.append(mini, number);
     if (locked) {
@@ -245,6 +254,10 @@ async function startLevel(id, withDemo) {
   updateStars();
   renderClock($('clock'), 12, 0);
   setNumbersMode($('clock'), id === NUMBERS_LEVEL);
+  // u SVG vlastnost hidden nefunguje, musí se nastavit atribut
+  $('clock').toggleAttribute('hidden', id === FRACTIONS_LEVEL);
+  $('food').toggleAttribute('hidden', id !== FRACTIONS_LEVEL);
+  if (id === FRACTIONS_LEVEL) renderFood($('food'), 'pizza', 0);
   show('play');
 
   // level 5 jen opakuje, ukázku má až na vyžádání pod žárovkou
@@ -283,6 +296,7 @@ async function runDemo(steps, f, greeting = '') {
     }
     focusClock(clock, step);
     if (levelId === NUMBERS_LEVEL) showNumber(clock, step.number);
+    if (step.food) renderFood($('food'), step.food, step.m);
     await say(step.text);
     await pause(step.quick ? 150 : 350);
   }
@@ -304,6 +318,7 @@ $('clock-wrap').addEventListener('click', () => {
 
 // co se o otázce říká: v úrovni s čísly číslo, jinak čas
 function sentenceFor(q) {
+  if (levelId === FRACTIONS_LEVEL) return foodSentence(q, lang);
   return levelId === NUMBERS_LEVEL ? numberSentence(q.h, lang) : timeToSentence(q.h, q.m, lang);
 }
 
@@ -311,6 +326,7 @@ function promptText() {
   const q = currentQuestion(round);
   if (!q) return '';
   if (round.phase === 'repeat') return `${sentenceFor(q)}. ${T().repeat}`;
+  if (levelId === FRACTIONS_LEVEL) return foodQuestion(q, lang);
   return levelId === NUMBERS_LEVEL ? T().askNumber : T().ask;
 }
 
@@ -318,7 +334,8 @@ async function ask(f) {
   const q = currentQuestion(round);
   if (!q) return;
   renderDots();
-  if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
+  if (levelId === FRACTIONS_LEVEL) renderFood($('food'), foodOf(q), q.m);
+  else if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
   else renderClock($('clock'), q.h, q.m, { animate: true });
   setWaiting(false);
   setPose('idle');
@@ -340,7 +357,7 @@ async function handle(outcome) {
   state = addStars(state, result.starsWon);
   if (round.done) {
     const before = state.unlocked;
-    state = unlockNext(state, levelId, round);
+    if (levelId >= 1) state = unlockNext(state, levelId, round); // úvodní úrovně nic neodemykají
     if (state.unlocked > before) freshLevel = state.unlocked;
   }
   saveState(storage, state);
@@ -364,7 +381,7 @@ async function handle(outcome) {
       sfx.soft();
       setPose('point');
       // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
-      for (const step of levelId === NUMBERS_LEVEL ? [] : explainTime(q.h, q.m, lang).slice(0, 2)) {
+      for (const step of levelId < 1 ? [] : explainTime(q.h, q.m, lang).slice(0, 2)) {
         if (f !== flow) break;
         focusClock($('clock'), step);
         await say(step.text);
@@ -409,7 +426,8 @@ async function onMic() {
     if (LISTEN_ERRORS.includes(result.error)) notice(T()[result.error]);
     return;
   }
-  handle(judge(result.alternatives, currentQuestion(round), lang));
+  const q = currentQuestion(round);
+  handle(levelId === FRACTIONS_LEVEL ? judgeFraction(result.alternatives, q, lang) : judge(result.alternatives, q, lang));
 }
 
 function starsWord(n) {

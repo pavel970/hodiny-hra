@@ -11,6 +11,9 @@ export const LEVELS = [
 // Úvodní úroveň před hodinami: dítě jen poznává čísla na ciferníku.
 export const NUMBERS_LEVEL = 0;
 
+// Druhá úvodní úroveň: celá, půlka, čtvrtka a tři čtvrtě na pizze a koláči.
+export const FRACTIONS_LEVEL = -1;
+
 export const ROUND_LENGTH = 5;
 
 function shuffle(items, rng) {
@@ -23,6 +26,12 @@ function shuffle(items, rng) {
 }
 
 export function generateRound(levelId, rng = Math.random) {
+  if (levelId === FRACTIONS_LEVEL) {
+    // každý díl aspoň jednou; h jen střídá pizzu (1) a koláč (2)
+    const parts = shuffle([0, 15, 30, 45], rng);
+    parts.push(parts[Math.floor(rng() * 3)]);
+    return parts.map((m, i) => ({ h: (i % 2) + 1, m }));
+  }
   if (levelId === NUMBERS_LEVEL) {
     return shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], rng).slice(0, ROUND_LENGTH).map((h) => ({ h, m: 0 }));
   }
@@ -35,7 +44,7 @@ export function generateRound(levelId, rng = Math.random) {
 }
 
 export function demoTimes(levelId) {
-  if (levelId === NUMBERS_LEVEL) return [];
+  if (levelId === NUMBERS_LEVEL || levelId === FRACTIONS_LEVEL) return [];
   const { minutes } = LEVELS[levelId - 1];
   if (minutes.length !== 1) return [];
   return [3, 8].map((h) => ({ h, m: minutes[0] }));
