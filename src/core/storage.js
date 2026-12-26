@@ -1,7 +1,7 @@
 // Uložený stav hry. Úložiště se předává zvenku (v prohlížeči localStorage).
 
 const KEY = 'hodiny-hra-v1';
-const MAX_LEVEL = 5;
+const MAX_LEVEL = 7;
 const fresh = () => ({ stars: 0, unlocked: 1 });
 
 export function loadState(storage) {

@@ -91,7 +91,7 @@ svg[hidden] { display: none; }
 /* mapa levelů */
 .levels {
   flex: 1; width: 100%;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px 12px;
   align-content: center; padding: 8px 4px;
 }
 .level {
@@ -105,8 +105,8 @@ svg[hidden] { display: none; }
 .level .clock { width: 78%; height: 78%; }
 .level-number {
   position: absolute; top: -10px; left: -10px;
-  width: 52px; height: 52px; border-radius: 50%;
-  background: var(--go); color: #fff; font-size: 30px; font-weight: 800;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--go); color: #fff; font-size: 24px; font-weight: 800;
   display: grid; place-items: center; box-shadow: 0 4px 0 rgba(29, 43, 79, .2);
 }
 .level:disabled { background: #e3eef6; box-shadow: 0 8px 0 rgba(29, 43, 79, .08); cursor: default; }
@@ -118,7 +118,7 @@ svg[hidden] { display: none; }
 /* průvodkyně Ema */
 .avatar { pointer-events: none; }
 .avatar svg { height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 5px 0 rgba(29, 43, 79, .15)); }
-.levels .avatar { justify-self: center; align-self: center; height: min(17dvh, 160px); }
+.levels .avatar { grid-column: 1 / -1; justify-self: center; align-self: center; height: min(20dvh, 170px); }
 .avatar.guide { position: absolute; left: -6px; bottom: 0; height: clamp(96px, 21dvh, 180px); }
 .avatar.big { height: min(30dvh, 250px); }
 .av-skin { fill: #ffd9b8; }
@@ -170,6 +170,27 @@ svg[hidden] { display: none; }
 .clock-number.hot { fill: var(--go); transform: scale(1.7); }
 .clock-wrap.wobble #clock, .clock-wrap.wobble #food { animation: wobble .45s; }
 .clock-slice { fill: var(--sun); opacity: .5; }
+
+/* výběr ze tří hodin; čtvrté místo vlevo dole patří Emě */
+.options {
+  position: absolute; inset: 0; display: grid;
+  grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; place-items: center;
+}
+.options[hidden] { display: none; }
+.option { width: 100%; max-width: 190px; aspect-ratio: 1; border-radius: 50%; background: none; transition: opacity .3s, transform .1s; }
+.option:nth-child(3) { grid-column: 2; }
+.option:active { transform: scale(.96); }
+.option .clock { width: 100%; height: 100%; filter: drop-shadow(0 6px 0 rgba(29, 43, 79, .15)); }
+.option .clock-number { font-size: 22px; }
+.option.wrong { opacity: .3; }
+.option.hint { animation: pulse 1s ease-in-out infinite; }
+/* nastavování: ručičky se dají chytit */
+.mode-set #clock { touch-action: none; cursor: grab; }
+.mode-set .clock-hour { stroke-width: 11; }
+.mode-set .clock-minute { stroke-width: 8; }
+#btn-check { display: none; background: var(--calm); }
+.mode-set #btn-check { display: grid; }
+.mode-pick #btn-mic, .mode-set #btn-mic, .mode-pick .parent-btn, .mode-set .parent-btn { display: none; }
 
 /* pizza a koláč */
 .food-plate { fill: #fff; stroke: #d5e2ee; stroke-width: 3; }

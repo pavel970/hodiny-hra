@@ -6,6 +6,9 @@ export const LEVELS = [
   { id: 3, minutes: [15] },
   { id: 4, minutes: [45] },
   { id: 5, minutes: [0, 15, 30, 45] },
+  // bez mluvení: najít správné hodiny ze tří a nastavit ručičky
+  { id: 6, minutes: [0, 15, 30, 45], kind: 'pick' },
+  { id: 7, minutes: [0, 15, 30, 45], kind: 'set' },
 ];
 
 // Úvodní úroveň před hodinami: dítě jen poznává čísla na ciferníku.

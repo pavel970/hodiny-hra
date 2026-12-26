@@ -28,10 +28,10 @@ test('hvězdičky se přičítají hned a nikdy neubývají', () => {
   assert.deepEqual(addStars({ stars: 3, unlocked: 2 }, 0), { stars: 3, unlocked: 2 });
   assert.deepEqual(addStars({ stars: 3, unlocked: 2 }, -4), { stars: 3, unlocked: 2 });
 });
-test('unlockNext odemyká po úspěšném kole, nejvýš do 5, a hvězdičky nemění', () => {
+test('unlockNext odemyká po úspěšném kole, nejvýš do poslední úrovně, a hvězdičky nemění', () => {
   const passed = { stars: 10, firstTry: 4 }, failed = { stars: 4, firstTry: 3 };
   assert.deepEqual(unlockNext({ stars: 3, unlocked: 1 }, 1, passed), { stars: 3, unlocked: 2 });
   assert.deepEqual(unlockNext({ stars: 3, unlocked: 1 }, 1, failed), { stars: 3, unlocked: 1 });
-  assert.deepEqual(unlockNext({ stars: 0, unlocked: 5 }, 5, passed), { stars: 0, unlocked: 5 });
+  assert.deepEqual(unlockNext({ stars: 0, unlocked: 7 }, 7, passed), { stars: 0, unlocked: 7 });
   assert.deepEqual(unlockNext({ stars: 0, unlocked: 4 }, 1, passed), { stars: 0, unlocked: 4 });
 });

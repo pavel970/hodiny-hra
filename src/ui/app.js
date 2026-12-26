@@ -5,6 +5,7 @@ import { judge } from '../core/parse.js';
 import { LEVELS, NUMBERS_LEVEL, FRACTIONS_LEVEL, generateRound } from '../core/levels.js';
 import { judgeFraction, foodSentence, foodQuestion, foodOf } from '../core/fractions.js';
 import { renderFood } from './food.js';
+import { pickOptions, dragHour, dragMinute, nearestHand } from '../core/setting.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
 import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
 import { explainTime, lessonSteps } from '../core/explain.js';
@@ -32,6 +33,10 @@ const TEXTS = {
     look: 'Podívej se a poslouchej.',
     ask: 'Kolik je hodin?',
     askNumber: 'Jaké je to číslo?',
+    find: 'Najdi hodiny.',
+    tapIt: 'Ukaž je.',
+    set: 'Nastav hodiny.',
+    setToo: 'Teď je nastav ty.',
     repeat: 'Řekni to po mně.',
     praise: 'Výborně!',
     retry: 'Zkus to ještě jednou.',
@@ -51,6 +56,10 @@ const TEXTS = {
     look: 'Watch and listen.',
     ask: 'What time is it?',
     askNumber: 'What number is this?',
+    find: 'Find the clock.',
+    tapIt: 'Tap it.',
+    set: 'Set the clock.',
+    setToo: 'Now you set it.',
     repeat: 'Say it after me.',
     praise: 'Well done!',
     retry: 'Try once more.',
@@ -145,7 +154,11 @@ function leave() {
   setPose('idle');
 }
 
-const EXAMPLE = { 0: [12, 0], 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
+const EXAMPLE = { 0: [12, 0], 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15], 6: [7, 15], 7: [5, 45] };
+
+// způsob odpovídání v úrovni: 'pick' = výběr ze tří hodin, 'set' = nastavování, jinak hlasem
+const kindOf = (id) => LEVELS.find((l) => l.id === id)?.kind ?? 'voice';
+let setTime = { h: 12, m: 0 }; // co má dítě právě nastaveno
 
 function showMap() {
   leave();
@@ -257,6 +270,12 @@ async function startLevel(id, withDemo) {
   // u SVG vlastnost hidden nefunguje, musí se nastavit atribut
   $('clock').toggleAttribute('hidden', id === FRACTIONS_LEVEL);
   $('food').toggleAttribute('hidden', id !== FRACTIONS_LEVEL);
+  const kind = kindOf(id);
+  $('clock').toggleAttribute('hidden', id === FRACTIONS_LEVEL || kind === 'pick');
+  $('options').hidden = kind !== 'pick';
+  $('options').replaceChildren();
+  $('screen-play').classList.toggle('mode-pick', kind === 'pick');
+  $('screen-play').classList.toggle('mode-set', kind === 'set');
   if (id === FRACTIONS_LEVEL) renderFood($('food'), 'pizza', 0);
   show('play');
 
@@ -275,6 +294,9 @@ async function runDemo(steps, f, greeting = '') {
   demoSkipped = false;
   const clock = $('clock');
   $('screen-play').classList.add('demo');
+  // při výběru ze tří hodin se na dobu ukázky vrátí jeden velký ciferník
+  const picking = kindOf(levelId) === 'pick';
+  if (picking) { $('options').hidden = true; clock.removeAttribute('hidden'); }
   clock.style.setProperty('--sweep', '1.4s'); // ručičky jedou pomaleji, aby je dítě stihlo sledovat
   renderClock(clock, steps[0].at.h, steps[0].at.m);
   const running = () => f === flow && !demoSkipped;
@@ -303,6 +325,7 @@ async function runDemo(steps, f, greeting = '') {
   focusClock(clock);
   clock.style.removeProperty('--sweep');
   if (f !== flow) return;
+  if (picking) { $('options').hidden = false; clock.setAttribute('hidden', ''); }
   setPose('idle');
   demoRunning = false;
   $('screen-play').classList.remove('demo');
@@ -325,9 +348,70 @@ function sentenceFor(q) {
 function promptText() {
   const q = currentQuestion(round);
   if (!q) return '';
-  if (round.phase === 'repeat') return `${sentenceFor(q)}. ${T().repeat}`;
+  if (round.phase === 'repeat') {
+    const closing = { pick: T().tapIt, set: T().setToo }[kindOf(levelId)] ?? T().repeat;
+    return `${sentenceFor(q)}. ${closing}`;
+  }
   if (levelId === FRACTIONS_LEVEL) return foodQuestion(q, lang);
+  if (kindOf(levelId) === 'pick') return `${T().find} ${sentenceFor(q)}.`;
+  if (kindOf(levelId) === 'set') return `${T().set} ${sentenceFor(q)}.`;
   return levelId === NUMBERS_LEVEL ? T().askNumber : T().ask;
+}
+
+// Tři hodiny na výběr; ťuknutí je odpověď.
+function renderOptions(q) {
+  const box = $('options');
+  box.replaceChildren(...pickOptions(q).map((t) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.dataset.right = String(t.h === q.h && t.m === q.m);
+    const mini = document.createElementNS(SVG, 'svg');
+    mini.setAttribute('viewBox', '-100 -100 200 200');
+    mini.classList.add('clock');
+    renderClock(mini, t.h, t.m);
+    btn.append(mini);
+    btn.addEventListener('click', () => {
+      if (busy || demoRunning || !round || round.done) return;
+      const right = btn.dataset.right === 'true';
+      if (!right) btn.classList.add('wrong');
+      handle(right ? 'correct' : 'wrong');
+    });
+    return btn;
+  }));
+}
+
+// Nastavování začíná vždy od dvanácti hodin.
+function resetSetting() {
+  setTime = { h: 12, m: 0 };
+  renderClock($('clock'), 12, 0, { animate: true });
+}
+
+// tažení ručiček v úrovni s nastavováním
+{
+  const clock = $('clock');
+  let hand = null;
+  const angleOf = (e) => {
+    const box = clock.getBoundingClientRect();
+    const dx = e.clientX - (box.left + box.width / 2);
+    const dy = e.clientY - (box.top + box.height / 2);
+    return (Math.atan2(dx, -dy) * 180) / Math.PI;
+  };
+  const move = (e) => {
+    if (!hand) return;
+    const next = hand === 'hour' ? dragHour(angleOf(e)) : dragMinute(setTime, angleOf(e));
+    if (next.h === setTime.h && next.m === setTime.m) return;
+    setTime = next;
+    renderClock(clock, next.h, next.m);
+  };
+  clock.addEventListener('pointerdown', (e) => {
+    if (kindOf(levelId) !== 'set' || busy || demoRunning || !round || round.done) return;
+    e.preventDefault();
+    hand = nearestHand(setTime, angleOf(e));
+    clock.setPointerCapture?.(e.pointerId);
+    move(e);
+  });
+  clock.addEventListener('pointermove', move);
+  for (const type of ['pointerup', 'pointercancel']) clock.addEventListener(type, () => { hand = null; });
 }
 
 async function ask(f) {
@@ -336,6 +420,8 @@ async function ask(f) {
   renderDots();
   if (levelId === FRACTIONS_LEVEL) renderFood($('food'), foodOf(q), q.m);
   else if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
+  else if (kindOf(levelId) === 'pick') renderOptions(q);
+  else if (kindOf(levelId) === 'set') resetSetting();
   else renderClock($('clock'), q.h, q.m, { animate: true });
   setWaiting(false);
   setPose('idle');
@@ -381,6 +467,9 @@ async function handle(outcome) {
       sfx.soft();
       setPose('point');
       // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
+      // při výběru zvýrazní správné hodiny, při nastavování je nastaví sama
+      $('options').querySelector('[data-right="true"]')?.classList.add('hint');
+      if (kindOf(levelId) === 'set') renderClock($('clock'), q.h, q.m, { animate: true });
       for (const step of levelId < 1 ? [] : explainTime(q.h, q.m, lang).slice(0, 2)) {
         if (f !== flow) break;
         focusClock($('clock'), step);
@@ -389,7 +478,8 @@ async function handle(outcome) {
       if (f !== flow) break;
       focusClock($('clock'));
       if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
-      await say(`${sentence}. ${T().repeat}`);
+      await say(promptText());
+      if (f === flow && kindOf(levelId) === 'set') resetSetting();
       break;
     case 'skip':
       markDot(index, 'miss');
@@ -454,6 +544,11 @@ function finish() {
 // --- ovládání -----------------------------------------------------------
 
 $('btn-mic').addEventListener('click', onMic);
+$('btn-check').addEventListener('click', () => {
+  const q = round && currentQuestion(round);
+  if (!q || busy || demoRunning || kindOf(levelId) !== 'set') return;
+  handle(setTime.h === q.h && setTime.m === q.m ? 'correct' : 'wrong');
+});
 $('btn-say').addEventListener('click', () => {
   if (listening || busy || demoRunning) return;
   say(promptText());
