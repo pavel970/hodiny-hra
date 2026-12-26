@@ -8,6 +8,7 @@ import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
 import { explainTime, lessonSteps } from '../core/explain.js';
 import { renderClock, focusClock } from './clock.js';
 import * as speech from '../platform/speech.js';
+import { createAvatar, setPose, setTalking } from './avatar.js';
 
 const $ = (id) => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -30,6 +31,12 @@ let demoSkipped = false;
 let freshLevel = null;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Ema při každé větě hýbe pusou.
+async function say(text) {
+  setTalking(true);
+  try { await speech.speak(text); } finally { setTalking(false); }
+}
 
 function icon(name) {
   const svg = document.createElementNS(SVG, 'svg');
@@ -88,6 +95,7 @@ function leave() {
   speech.stopListening();
   $('screen-play').classList.remove('demo');
   focusClock($('clock'));
+  setPose('idle');
 }
 
 const EXAMPLE = { 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
@@ -124,6 +132,8 @@ function showMap() {
     }
     box.append(btn);
   }
+  box.append(createAvatar());
+  setPose('wave');
   freshLevel = null;
   show('map');
 }
@@ -190,14 +200,14 @@ async function startLevel(id, withDemo) {
 
   // level 5 jen opakuje, ukázku má až na vyžádání pod žárovkou
   if (withDemo && id < 5) {
-    await runDemo(lessonSteps(id, { intro: id === 1 }), f);
+    await runDemo(lessonSteps(id, { intro: id === 1 }), f, id === 1 ? 'Ahoj, já jsem Ema. Naučím tě hodiny.' : '');
     if (f !== flow) return;
   }
   ask(f);
 }
 
 // Přehraje lekci krok za krokem: přesune ručičky, zvýrazní a řekne větu.
-async function runDemo(steps, f) {
+async function runDemo(steps, f, greeting = '') {
   if (!steps.length) return;
   demoRunning = true;
   demoSkipped = false;
@@ -210,7 +220,8 @@ async function runDemo(steps, f) {
   const pause = async (ms) => {
     for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
   };
-  await speech.speak('Podívej se a poslouchej.');
+  setPose('point');
+  await say(`${greeting} Podívej se a poslouchej.`.trim());
   let shown = steps[0].at;
   for (const step of steps) {
     if (!running()) break;
@@ -222,12 +233,13 @@ async function runDemo(steps, f) {
       if (!running()) break;
     }
     focusClock(clock, step);
-    await speech.speak(step.text);
+    await say(step.text);
     await pause(step.quick ? 150 : 350);
   }
   focusClock(clock);
   clock.style.removeProperty('--sweep');
   if (f !== flow) return;
+  setPose('idle');
   demoRunning = false;
   $('screen-play').classList.remove('demo');
 }
@@ -252,7 +264,8 @@ async function ask(f) {
   renderDots();
   renderClock($('clock'), q.h, q.m, { animate: true });
   setWaiting(false);
-  await speech.speak(promptText());
+  setPose('idle');
+  await say(promptText());
 }
 
 async function handle(outcome) {
@@ -278,37 +291,42 @@ async function handle(outcome) {
   switch (result.event) {
     case 'correct':
       sfx.success();
+      setPose('happy');
       burst(result.starsWon);
       markDot(index, result.starsWon === 2 ? 'gold' : 'ok');
       updateStars();
-      await speech.speak(`Výborně! ${sentence}.`);
+      await say(`Výborně! ${sentence}.`);
       break;
     case 'retry':
       sfx.soft();
       wobble();
-      await speech.speak('Zkus to ještě jednou.');
+      setPose('oops');
+      await say('Zkus to ještě jednou.');
       break;
     case 'reveal':
       sfx.soft();
+      setPose('point');
       // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
       for (const step of explainTime(q.h, q.m).slice(0, 2)) {
         if (f !== flow) break;
         focusClock($('clock'), step);
-        await speech.speak(step.text);
+        await say(step.text);
       }
       if (f !== flow) break;
       focusClock($('clock'));
-      await speech.speak(`${sentence}. Řekni to po mně.`);
+      await say(`${sentence}. Řekni to po mně.`);
       break;
     case 'skip':
       markDot(index, 'miss');
-      await speech.speak(`${sentence}.`);
+      await say(`${sentence}.`);
       break;
     default: // again
-      await speech.speak('Neslyšela jsem tě. Řekni to znovu.');
+      setPose('oops');
+      await say('Neslyšela jsem tě. Řekni to znovu.');
   }
 
   if (f !== flow) return;
+  setPose('idle');
   setWaiting(false);
   if (round.done) return finish();
   if (result.event === 'correct' || result.event === 'skip') ask(f);
@@ -326,11 +344,13 @@ async function onMic() {
   const t = turn;
   listening = true;
   $('btn-mic').classList.add('listening');
+  setPose('listen');
   const result = await speech.listen();
   listening = false;
   $('btn-mic').classList.remove('listening');
   // mezitím se odešlo z obrazovky, nebo odpověď uznal rodič
   if (f !== flow || t !== turn) return;
+  setPose('idle');
   if (result.error) {
     if (LISTEN_ERRORS[result.error]) notice(LISTEN_ERRORS[result.error]);
     return;
@@ -353,9 +373,10 @@ function finish() {
     box.append(star);
   }
   show('end');
+  setPose('happy');
   sfx.fanfare();
   const earned = round.stars > 0 ? `Hotovo! Máš ${starsWord(round.stars)}.` : 'Hotovo! Zkusíme to znovu.';
-  speech.speak(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
+  say(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
 }
 
 // --- ovládání -----------------------------------------------------------
@@ -363,7 +384,7 @@ function finish() {
 $('btn-mic').addEventListener('click', onMic);
 $('btn-say').addEventListener('click', () => {
   if (listening || busy || demoRunning) return;
-  speech.speak(promptText());
+  say(promptText());
 });
 // žárovka: znovu vysvětlí ručičky na příkladech a vrátí se k otázce
 $('btn-help').addEventListener('click', async () => {
@@ -401,6 +422,9 @@ $('btn-again').addEventListener('click', () => startLevel(levelId, false));
   for (const type of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(type, cancel);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+
+$('clock-wrap').append(createAvatar('guide'));
+$('screen-end').prepend(createAvatar('big'));
 
 // --- start --------------------------------------------------------------
 

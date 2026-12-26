@@ -90,7 +90,6 @@ svg { display: block; }
   display: grid; place-items: center;
   transition: transform .1s, box-shadow .1s;
 }
-.level:last-child { grid-column: 1 / -1; width: calc(50% - 8px); }
 .level:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 2px 0 rgba(29, 43, 79, .18); }
 .level .clock { width: 78%; height: 78%; }
 .level-number {
@@ -104,6 +103,38 @@ svg { display: block; }
 .level:disabled .level-number { background: var(--locked); }
 .level-lock { position: absolute; width: 38%; height: 38%; fill: #7f97ab; color: #7f97ab; }
 .level.fresh { animation: pop .7s ease-out 2; }
+
+/* průvodkyně Ema */
+.avatar { pointer-events: none; }
+.avatar svg { height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 5px 0 rgba(29, 43, 79, .15)); }
+.levels .avatar { justify-self: center; align-self: center; height: min(22dvh, 190px); }
+.avatar.guide { position: absolute; left: -6px; bottom: 0; height: clamp(96px, 21dvh, 180px); }
+.avatar.big { height: min(30dvh, 250px); }
+.av-skin { fill: #ffd9b8; }
+.av-hair { fill: #6b3a1e; }
+.av-dress { fill: #8e5bd6; }
+.av-collar { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.av-shoe, .av-bow { fill: #e64980; }
+.av-arm path { stroke: #ffd9b8; stroke-width: 8; stroke-linecap: round; fill: none; }
+.av-eye { fill: var(--ink); transform-box: fill-box; transform-origin: center; animation: av-blink 4s infinite; }
+.av-cheek { fill: #ff8fa3; opacity: .55; }
+.av-smile { fill: none; stroke: #b23a48; stroke-width: 2.6; stroke-linecap: round; }
+.av-mouth { fill: #b23a48; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.av-body { animation: av-bob 3s ease-in-out infinite; }
+.av-arm, .av-head { transition: transform .35s cubic-bezier(.4, 1.4, .5, 1); }
+.av-arm-l { transform-origin: 48px 97px; }
+.av-arm-r { transform-origin: 72px 97px; }
+.av-head { transform-origin: 60px 82px; }
+.talking .av-smile { opacity: 0; }
+.talking .av-mouth { opacity: 1; animation: av-talk .32s ease-in-out infinite; }
+[data-pose="point"] .av-arm-r { transform: rotate(-105deg); }
+[data-pose="wave"] .av-arm-r { animation: av-wave .7s ease-in-out infinite; }
+[data-pose="listen"] .av-arm-l { transform: rotate(125deg); }
+[data-pose="listen"] .av-head { transform: rotate(-8deg); }
+[data-pose="oops"] .av-head { transform: rotate(9deg); }
+[data-pose="happy"] .av-arm-r { transform: rotate(-98deg); }
+[data-pose="happy"] .av-arm-l { transform: rotate(98deg); }
+[data-pose="happy"] .av-body { animation: av-jump .5s ease-in-out infinite; }
 
 /* ciferník */
 .clock-wrap { flex: 1; width: 100%; min-height: 0; display: grid; place-items: center; position: relative; }
@@ -173,6 +204,11 @@ svg { display: block; }
 
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 
+@keyframes av-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes av-jump { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-12px); } }
+@keyframes av-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes av-talk { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1.15); } }
+@keyframes av-wave { 0%, 100% { transform: rotate(-115deg); } 50% { transform: rotate(-145deg); } }
 @keyframes hand-pulse { 0%, 100% { stroke-width: 6; } 50% { stroke-width: 12; } }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
