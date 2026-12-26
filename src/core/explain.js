@@ -2,8 +2,8 @@
 // Každý krok říká, kterou ručičku zvýraznit (hand), které číslo na ciferníku
 // rozsvítit (number) a co k tomu říct (text).
 
-import { timeToPhrase, timeToSentence } from './phrase.js';
-import { demoTimes } from './levels.js';
+import { timeToPhrase, timeToSentence, NOMINATIVE } from './phrase.js';
+import { demoTimes, NUMBERS_LEVEL } from './levels.js';
 import { HOURS_EN } from './en.js';
 
 // „ukazuje na trojku"
@@ -114,7 +114,19 @@ function wholeJourney(h, lang) {
   return stops.flatMap((t) => placed(t, explainTime(t.h, t.m, lang)));
 }
 
+// úvodní úroveň: čísla na ciferníku jedno po druhém
+function countNumbers(lang) {
+  const at = { h: 12, m: 0 };
+  const words = lang === 'en' ? HOURS_EN : NOMINATIVE;
+  const start = {
+    at, hand: 'both', number: null, quick: false,
+    text: lang === 'en' ? 'A clock has numbers from one to twelve.' : 'Na hodinách jsou čísla od jedné do dvanácti.',
+  };
+  return [start, ...words.map((w, i) => ({ at, hand: 'both', number: i + 1, quick: true, text: `${capital(w)}.` }))];
+}
+
 export function lessonSteps(levelId, { intro = false, lang = 'cs' } = {}) {
+  if (levelId === NUMBERS_LEVEL) return countNumbers(lang);
   const opening = intro ? placed({ h: 10, m: 10 }, introSteps(lang)) : [];
   const times = demoTimes(levelId);
   let body;

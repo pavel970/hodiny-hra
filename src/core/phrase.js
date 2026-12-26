@@ -1,6 +1,6 @@
 // Převod času na tradiční českou větu („půl čtvrté", „čtvrt na čtyři").
 
-import { timeToPhraseEn, timeToSentenceEn } from './en.js';
+import { timeToPhraseEn, timeToSentenceEn, HOURS_EN } from './en.js';
 
 export const NOMINATIVE = ['jedna', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
 // tvar po „půl": půl jedné, půl druhé…
@@ -14,6 +14,11 @@ function hourWord(h) {
   if (h === 1) return 'hodina';
   if (h >= 2 && h <= 4) return 'hodiny';
   return 'hodin';
+}
+
+// Úroveň s čísly: „To je číslo tři".
+export function numberSentence(n, lang = 'cs') {
+  return lang === 'en' ? `This is number ${HOURS_EN[n - 1]}` : `To je číslo ${NOMINATIVE[n - 1]}`;
 }
 
 // Celá věta: „Jsou tři hodiny", „Je půl čtvrté".

@@ -94,7 +94,7 @@ svg { display: block; }
   align-content: center; padding: 8px 4px;
 }
 .level {
-  position: relative; aspect-ratio: 1; max-height: 24dvh; justify-self: center; width: 100%;
+  position: relative; aspect-ratio: 1; max-height: 19dvh; justify-self: center; width: 100%;
   border-radius: 28px; background: var(--paper);
   box-shadow: 0 8px 0 rgba(29, 43, 79, .18);
   display: grid; place-items: center;
@@ -117,7 +117,7 @@ svg { display: block; }
 /* průvodkyně Ema */
 .avatar { pointer-events: none; }
 .avatar svg { height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 5px 0 rgba(29, 43, 79, .15)); }
-.levels .avatar { justify-self: center; align-self: center; height: min(22dvh, 190px); }
+.levels .avatar { grid-column: 1 / -1; justify-self: center; align-self: center; height: min(15dvh, 150px); }
 .avatar.guide { position: absolute; left: -6px; bottom: 0; height: clamp(96px, 21dvh, 180px); }
 .avatar.big { height: min(30dvh, 250px); }
 .av-skin { fill: #ffd9b8; }
@@ -157,6 +157,9 @@ svg { display: block; }
 .clock-hour { stroke: var(--hour); stroke-width: 9; }
 .clock-minute { stroke: var(--minute); stroke-width: 5.5; }
 .clock-pin { fill: var(--ink); }
+.clock-big { display: none; font-size: 58px; font-weight: 800; fill: var(--go); }
+.numbers-only .clock-big { display: block; }
+.numbers-only .clock-hand, .numbers-only .clock-pin { display: none; }
 .clock-animate .clock-hand { transition: transform var(--sweep, .8s) cubic-bezier(.4, 1.1, .5, 1); }
 /* vysvětlování: jedna ručička se zvýrazní, druhá zbledne, číslo se rozsvítí */
 .clock-hand { transition: opacity .3s; }

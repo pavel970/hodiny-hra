@@ -36,7 +36,9 @@ function build(svg, numbers) {
   // velká ručička končí před čísly, aby je nezakrývala
   const hour = el('line', { class: 'clock-hand clock-hour', x1: 0, y1: 8, x2: 0, y2: -34 });
   const minute = el('line', { class: 'clock-hand clock-minute', x1: 0, y1: 10, x2: 0, y2: numbers ? -52 : -62 });
-  svg.append(hour, minute, el('circle', { class: 'clock-pin', r: 5 }));
+  // velké číslo uprostřed pro úroveň s čísly (jinak skryté)
+  const big = el('text', { class: 'clock-big', x: 0, y: 0, 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+  svg.append(hour, minute, el('circle', { class: 'clock-pin', r: 5 }), big);
   svg._hands = { hour, minute, angles: null };
 }
 
@@ -47,6 +49,21 @@ export function focusClock(svg, { hand = 'both', number = null } = {}) {
   svg.classList.toggle('focus-minute', hand === 'minute');
   for (const text of svg.querySelectorAll('.clock-number')) {
     text.classList.toggle('hot', number !== null && Number(text.dataset.n) === number);
+  }
+}
+
+// Úroveň s čísly: schová ručičky a uprostřed ukáže velké číslo.
+export function setNumbersMode(svg, on) {
+  svg.classList.toggle('numbers-only', on);
+  if (!on) showNumber(svg, null);
+}
+
+// Ukáže číslo uprostřed a rozsvítí ho i na ciferníku (null = nic).
+export function showNumber(svg, n) {
+  const big = svg.querySelector('.clock-big');
+  if (big) big.textContent = n === null ? '' : String(n);
+  for (const text of svg.querySelectorAll('.clock-number')) {
+    text.classList.toggle('hot', n !== null && Number(text.dataset.n) === n);
   }
 }
 

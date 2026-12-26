@@ -8,6 +8,9 @@ export const LEVELS = [
   { id: 5, minutes: [0, 15, 30, 45] },
 ];
 
+// Úvodní úroveň před hodinami: dítě jen poznává čísla na ciferníku.
+export const NUMBERS_LEVEL = 0;
+
 export const ROUND_LENGTH = 5;
 
 function shuffle(items, rng) {
@@ -20,6 +23,9 @@ function shuffle(items, rng) {
 }
 
 export function generateRound(levelId, rng = Math.random) {
+  if (levelId === NUMBERS_LEVEL) {
+    return shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], rng).slice(0, ROUND_LENGTH).map((h) => ({ h, m: 0 }));
+  }
   const { minutes } = LEVELS[levelId - 1];
   // každý typ minut aspoň jednou, zbytek náhodně; hodiny se v kole neopakují
   const kinds = shuffle(minutes, rng);
@@ -29,6 +35,7 @@ export function generateRound(levelId, rng = Math.random) {
 }
 
 export function demoTimes(levelId) {
+  if (levelId === NUMBERS_LEVEL) return [];
   const { minutes } = LEVELS[levelId - 1];
   if (minutes.length !== 1) return [];
   return [3, 8].map((h) => ({ h, m: minutes[0] }));

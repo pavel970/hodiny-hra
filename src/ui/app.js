@@ -1,12 +1,12 @@
 // Obrazovky a propojení hry.
 
-import { timeToSentence } from '../core/phrase.js';
+import { timeToSentence, numberSentence } from '../core/phrase.js';
 import { judge } from '../core/parse.js';
-import { LEVELS, generateRound } from '../core/levels.js';
+import { LEVELS, NUMBERS_LEVEL, generateRound } from '../core/levels.js';
 import { createRound, currentQuestion, answer, roundPassed } from '../core/game.js';
 import { loadState, saveState, addStars, unlockNext } from '../core/storage.js';
 import { explainTime, lessonSteps } from '../core/explain.js';
-import { renderClock, focusClock } from './clock.js';
+import { renderClock, focusClock, setNumbersMode, showNumber } from './clock.js';
 import * as speech from '../platform/speech.js';
 import { createAvatar, setPose, setTalking } from './avatar.js';
 
@@ -29,6 +29,7 @@ const TEXTS = {
     greeting: 'Ahoj, já jsem Ema. Naučím tě hodiny.',
     look: 'Podívej se a poslouchej.',
     ask: 'Kolik je hodin?',
+    askNumber: 'Jaké je to číslo?',
     repeat: 'Řekni to po mně.',
     praise: 'Výborně!',
     retry: 'Zkus to ještě jednou.',
@@ -47,6 +48,7 @@ const TEXTS = {
     greeting: "Hi, I'm Ema. I will teach you the clock.",
     look: 'Watch and listen.',
     ask: 'What time is it?',
+    askNumber: 'What number is this?',
     repeat: 'Say it after me.',
     praise: 'Well done!',
     retry: 'Try once more.',
@@ -141,29 +143,31 @@ function leave() {
   setPose('idle');
 }
 
-const EXAMPLE = { 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
+const EXAMPLE = { 0: [12, 0], 1: [3, 0], 2: [3, 30], 3: [3, 15], 4: [3, 45], 5: [10, 15] };
 
 function showMap() {
   leave();
   $('map-stars').textContent = state.stars;
   const box = $('levels');
   box.replaceChildren();
-  for (const { id } of LEVELS) {
+  for (const { id } of [{ id: NUMBERS_LEVEL }, ...LEVELS]) {
     const locked = id > state.unlocked;
     const btn = document.createElement('button');
     btn.className = 'level';
     btn.disabled = locked;
-    btn.setAttribute('aria-label', locked ? `Úroveň ${id}, zamčeno` : `Úroveň ${id}`);
+    // úrovně se dítěti číslují od jedničky, úvodní čísla jsou první
+    btn.setAttribute('aria-label', locked ? `Úroveň ${id + 1}, zamčeno` : `Úroveň ${id + 1}`);
     if (id === freshLevel) btn.classList.add('fresh');
 
     const mini = document.createElementNS(SVG, 'svg');
     mini.setAttribute('viewBox', '-100 -100 200 200');
     mini.classList.add('clock');
-    renderClock(mini, ...EXAMPLE[id], { numbers: false });
+    renderClock(mini, ...EXAMPLE[id], { numbers: id === NUMBERS_LEVEL });
+    if (id === NUMBERS_LEVEL) setNumbersMode(mini, true);
 
     const number = document.createElement('span');
     number.className = 'level-number';
-    number.textContent = id;
+    number.textContent = id + 1;
 
     btn.append(mini, number);
     if (locked) {
@@ -239,11 +243,13 @@ async function startLevel(id, withDemo) {
   resetDots();
   renderDots();
   updateStars();
+  renderClock($('clock'), 12, 0);
+  setNumbersMode($('clock'), id === NUMBERS_LEVEL);
   show('play');
 
   // level 5 jen opakuje, ukázku má až na vyžádání pod žárovkou
   if (withDemo && id < 5) {
-    await runDemo(lessonSteps(id, { intro: id === 1, lang }), f, id === 1 ? T().greeting : '');
+    await runDemo(lessonSteps(id, { intro: id === 1, lang }), f, id <= 1 ? T().greeting : '');
     if (f !== flow) return;
   }
   ask(f);
@@ -276,6 +282,7 @@ async function runDemo(steps, f, greeting = '') {
       if (!running()) break;
     }
     focusClock(clock, step);
+    if (levelId === NUMBERS_LEVEL) showNumber(clock, step.number);
     await say(step.text);
     await pause(step.quick ? 150 : 350);
   }
@@ -295,17 +302,24 @@ $('clock-wrap').addEventListener('click', () => {
   }
 });
 
+// co se o otázce říká: v úrovni s čísly číslo, jinak čas
+function sentenceFor(q) {
+  return levelId === NUMBERS_LEVEL ? numberSentence(q.h, lang) : timeToSentence(q.h, q.m, lang);
+}
+
 function promptText() {
   const q = currentQuestion(round);
   if (!q) return '';
-  return round.phase === 'repeat' ? `${timeToSentence(q.h, q.m, lang)}. ${T().repeat}` : T().ask;
+  if (round.phase === 'repeat') return `${sentenceFor(q)}. ${T().repeat}`;
+  return levelId === NUMBERS_LEVEL ? T().askNumber : T().ask;
 }
 
 async function ask(f) {
   const q = currentQuestion(round);
   if (!q) return;
   renderDots();
-  renderClock($('clock'), q.h, q.m, { animate: true });
+  if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
+  else renderClock($('clock'), q.h, q.m, { animate: true });
   setWaiting(false);
   setPose('idle');
   await say(promptText());
@@ -319,7 +333,7 @@ async function handle(outcome) {
   const index = round.index;
   const result = answer(round, outcome);
   round = result.round;
-  const sentence = timeToSentence(q.h, q.m, lang);
+  const sentence = sentenceFor(q);
   setWaiting(true);
 
   // Postup se ukládá hned, ještě před hláškou: odchod z kola nesmí nic vzít.
@@ -350,13 +364,14 @@ async function handle(outcome) {
       sfx.soft();
       setPose('point');
       // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
-      for (const step of explainTime(q.h, q.m, lang).slice(0, 2)) {
+      for (const step of levelId === NUMBERS_LEVEL ? [] : explainTime(q.h, q.m, lang).slice(0, 2)) {
         if (f !== flow) break;
         focusClock($('clock'), step);
         await say(step.text);
       }
       if (f !== flow) break;
       focusClock($('clock'));
+      if (levelId === NUMBERS_LEVEL) showNumber($('clock'), q.h);
       await say(`${sentence}. ${T().repeat}`);
       break;
     case 'skip':
