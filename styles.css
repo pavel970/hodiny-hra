@@ -59,6 +59,16 @@ svg { display: block; }
   box-shadow: 0 4px 0 rgba(29, 43, 79, .15);
 }
 .stars svg { width: 32px; height: 32px; fill: var(--sun); stroke: #e0a100; stroke-width: 1; }
+.lang {
+  grid-column: 1 / span 2; justify-self: start;
+  display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: var(--paper); box-shadow: 0 4px 0 rgba(29, 43, 79, .15);
+}
+.lang button {
+  min-width: 56px; height: 48px; border-radius: 999px; background: transparent;
+  font-size: 20px; font-weight: 800; color: rgba(29, 43, 79, .55);
+}
+.lang button[aria-pressed="true"] { background: var(--go); color: #fff; }
 .icon-btn {
   width: 64px; height: 64px; border-radius: 50%;
   background: var(--paper); display: grid; place-items: center;

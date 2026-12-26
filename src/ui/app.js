@@ -20,6 +20,49 @@ const storage = (() => {
 })();
 
 let state = loadState(storage);
+const LANG_KEY = 'hodiny-hra-lang';
+let lang = (() => { try { return storage.getItem(LANG_KEY) === 'en' ? 'en' : 'cs'; } catch { return 'cs'; } })();
+
+// Všechno, co hra říká nebo píše mimo samotné vysvětlování hodin.
+const TEXTS = {
+  cs: {
+    greeting: 'Ahoj, já jsem Ema. Naučím tě hodiny.',
+    look: 'Podívej se a poslouchej.',
+    ask: 'Kolik je hodin?',
+    repeat: 'Řekni to po mně.',
+    praise: 'Výborně!',
+    retry: 'Zkus to ještě jednou.',
+    again: 'Neslyšela jsem tě. Řekni to znovu.',
+    done: (n) => (n > 0 ? `Hotovo! Máš ${starsWord(n)}.` : 'Hotovo! Zkusíme to znovu.'),
+    unlocked: 'Otevřela se ti další úroveň.',
+    parents: 'Pro rodiče',
+    ok: 'Rozumím',
+    denied: 'Hra potřebuje mikrofon. Povolte ho prosím v nastavení prohlížeče pro tuto stránku.',
+    network: 'Rozpoznávání hlasu potřebuje internet. Zkontrolujte prosím připojení.',
+    other: 'Poslech se nepodařilo spustit. Zkuste to prosím znovu.',
+    noListen: 'Odpovídání hlasem funguje jen v prohlížeči Chrome. Otevřete prosím hru v Chromu.',
+    noVoice: 'V telefonu chybí český hlas, hra proto nemusí mluvit česky. Doinstalujete ho v nastavení telefonu (Převod textu na řeč).',
+  },
+  en: {
+    greeting: "Hi, I'm Ema. I will teach you the clock.",
+    look: 'Watch and listen.',
+    ask: 'What time is it?',
+    repeat: 'Say it after me.',
+    praise: 'Well done!',
+    retry: 'Try once more.',
+    again: "I didn't hear you. Say it again.",
+    done: (n) => (n > 0 ? `Done! You have ${n} ${n === 1 ? 'star' : 'stars'}.` : "Done! Let's try again."),
+    unlocked: 'A new level is open.',
+    parents: 'For parents',
+    ok: 'OK',
+    denied: 'The game needs the microphone. Please allow it for this page in the browser settings.',
+    network: 'Speech recognition needs the internet. Please check the connection.',
+    other: 'Listening could not start. Please try again.',
+    noListen: 'Answering by voice works only in Chrome. Please open the game in Chrome.',
+    noVoice: 'This phone has no English voice, so the game may not speak English. You can install one in the phone settings (Text-to-speech).',
+  },
+};
+const T = () => TEXTS[lang];
 let levelId = 1;
 let round = null;
 let flow = 0;        // mění se při každém přechodu; staré asynchronní kroky podle něj poznají, že mají skončit
@@ -200,7 +243,7 @@ async function startLevel(id, withDemo) {
 
   // level 5 jen opakuje, ukázku má až na vyžádání pod žárovkou
   if (withDemo && id < 5) {
-    await runDemo(lessonSteps(id, { intro: id === 1 }), f, id === 1 ? 'Ahoj, já jsem Ema. Naučím tě hodiny.' : '');
+    await runDemo(lessonSteps(id, { intro: id === 1, lang }), f, id === 1 ? T().greeting : '');
     if (f !== flow) return;
   }
   ask(f);
@@ -221,7 +264,7 @@ async function runDemo(steps, f, greeting = '') {
     for (let waited = 0; waited < ms && running(); waited += 50) await sleep(50);
   };
   setPose('point');
-  await say(`${greeting} Podívej se a poslouchej.`.trim());
+  await say(`${greeting} ${T().look}`.trim());
   let shown = steps[0].at;
   for (const step of steps) {
     if (!running()) break;
@@ -255,7 +298,7 @@ $('clock-wrap').addEventListener('click', () => {
 function promptText() {
   const q = currentQuestion(round);
   if (!q) return '';
-  return round.phase === 'repeat' ? `${timeToSentence(q.h, q.m)}. Řekni to po mně.` : 'Kolik je hodin?';
+  return round.phase === 'repeat' ? `${timeToSentence(q.h, q.m, lang)}. ${T().repeat}` : T().ask;
 }
 
 async function ask(f) {
@@ -276,7 +319,7 @@ async function handle(outcome) {
   const index = round.index;
   const result = answer(round, outcome);
   round = result.round;
-  const sentence = timeToSentence(q.h, q.m);
+  const sentence = timeToSentence(q.h, q.m, lang);
   setWaiting(true);
 
   // Postup se ukládá hned, ještě před hláškou: odchod z kola nesmí nic vzít.
@@ -295,26 +338,26 @@ async function handle(outcome) {
       burst(result.starsWon);
       markDot(index, result.starsWon === 2 ? 'gold' : 'ok');
       updateStars();
-      await say(`Výborně! ${sentence}.`);
+      await say(`${T().praise} ${sentence}.`);
       break;
     case 'retry':
       sfx.soft();
       wobble();
       setPose('oops');
-      await say('Zkus to ještě jednou.');
+      await say(T().retry);
       break;
     case 'reveal':
       sfx.soft();
       setPose('point');
       // ukáže, podle čeho se to pozná, a teprve pak řekne odpověď
-      for (const step of explainTime(q.h, q.m).slice(0, 2)) {
+      for (const step of explainTime(q.h, q.m, lang).slice(0, 2)) {
         if (f !== flow) break;
         focusClock($('clock'), step);
         await say(step.text);
       }
       if (f !== flow) break;
       focusClock($('clock'));
-      await say(`${sentence}. Řekni to po mně.`);
+      await say(`${sentence}. ${T().repeat}`);
       break;
     case 'skip':
       markDot(index, 'miss');
@@ -322,7 +365,7 @@ async function handle(outcome) {
       break;
     default: // again
       setPose('oops');
-      await say('Neslyšela jsem tě. Řekni to znovu.');
+      await say(T().again);
   }
 
   if (f !== flow) return;
@@ -332,11 +375,7 @@ async function handle(outcome) {
   if (result.event === 'correct' || result.event === 'skip') ask(f);
 }
 
-const LISTEN_ERRORS = {
-  denied: 'Hra potřebuje mikrofon. Povolte ho prosím v nastavení prohlížeče pro tuto stránku.',
-  network: 'Rozpoznávání hlasu potřebuje internet. Zkontrolujte prosím připojení.',
-  other: 'Poslech se nepodařilo spustit. Zkuste to prosím znovu.',
-};
+const LISTEN_ERRORS = ['denied', 'network', 'other'];
 
 async function onMic() {
   if (listening || busy || demoRunning || !round || round.done) return;
@@ -352,10 +391,10 @@ async function onMic() {
   if (f !== flow || t !== turn) return;
   setPose('idle');
   if (result.error) {
-    if (LISTEN_ERRORS[result.error]) notice(LISTEN_ERRORS[result.error]);
+    if (LISTEN_ERRORS.includes(result.error)) notice(T()[result.error]);
     return;
   }
-  handle(judge(result.alternatives, currentQuestion(round)));
+  handle(judge(result.alternatives, currentQuestion(round), lang));
 }
 
 function starsWord(n) {
@@ -375,8 +414,8 @@ function finish() {
   show('end');
   setPose('happy');
   sfx.fanfare();
-  const earned = round.stars > 0 ? `Hotovo! Máš ${starsWord(round.stars)}.` : 'Hotovo! Zkusíme to znovu.';
-  say(roundPassed(round) && freshLevel ? `${earned} Otevřela se ti další úroveň.` : earned);
+  const earned = T().done(round.stars);
+  say(roundPassed(round) && freshLevel ? `${earned} ${T().unlocked}` : earned);
 }
 
 // --- ovládání -----------------------------------------------------------
@@ -391,7 +430,7 @@ $('btn-help').addEventListener('click', async () => {
   if (listening || busy || demoRunning || !round || round.done) return;
   const f = flow;
   speech.stopSpeaking();
-  await runDemo(lessonSteps(levelId, { intro: true }), f);
+  await runDemo(lessonSteps(levelId, { intro: true, lang }), f);
   if (f !== flow) return;
   ask(f);
 });
@@ -428,14 +467,28 @@ $('screen-end').prepend(createAvatar('big'));
 
 // --- start --------------------------------------------------------------
 
-showMap();
-
-if (!speech.support().listen) {
-  notice('Odpovídání hlasem funguje jen v prohlížeči Chrome. Otevřete prosím hru v Chromu.');
-} else {
+// Přepne jazyk celé hry: mluvení, poslech i texty pro rodiče.
+function applyLang(next, { check = true } = {}) {
+  lang = next === 'en' ? 'en' : 'cs';
+  try { storage.setItem(LANG_KEY, lang); } catch { /* jazyk se jen nezapamatuje */ }
+  speech.stopSpeaking();
+  speech.setLanguage(lang);
+  document.documentElement.lang = lang;
+  $('notice-label').textContent = T().parents;
+  $('notice-ok').textContent = T().ok;
+  for (const btn of $('lang').children) btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+  if (!check || !speech.support().listen) return;
+  const asked = lang;
   speech.hasCzechVoice().then((ok) => {
-    if (ok === false && $('notice').hidden) {
-      notice('V telefonu chybí český hlas, hra proto nemusí mluvit česky. Doinstalujete ho v nastavení telefonu (Převod textu na řeč).');
-    }
+    if (ok === false && asked === lang && $('notice').hidden) notice(T().noVoice);
   });
 }
+for (const btn of $('lang').children) {
+  btn.addEventListener('click', () => { if (btn.dataset.lang !== lang) applyLang(btn.dataset.lang); });
+}
+
+applyLang(lang, { check: false });
+showMap();
+
+if (!speech.support().listen) notice(T().noListen);
+else applyLang(lang);

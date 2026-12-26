@@ -26,7 +26,10 @@
   <main id="app">
     <section id="screen-map" class="screen">
       <header class="topbar">
-        <span></span>
+        <div id="lang" class="lang" role="group" aria-label="Jazyk / Language">
+          <button data-lang="cs" aria-label="Čeština">CZ</button>
+          <button data-lang="en" aria-label="English">EN</button>
+        </div>
         <div class="stars"><svg><use href="#i-star"/></svg><span id="map-stars">0</span></div>
       </header>
       <div id="levels" class="levels"></div>
@@ -61,7 +64,7 @@
 
   <div id="notice" class="notice" hidden role="alertdialog" aria-labelledby="notice-text">
     <div class="notice-box">
-      <p class="notice-label">Pro rodiče</p>
+      <p class="notice-label" id="notice-label">Pro rodiče</p>
       <p id="notice-text"></p>
       <button id="notice-ok">Rozumím</button>
     </div>

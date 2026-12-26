@@ -1,7 +1,13 @@
 // Mluvení a poslech. Jediné místo, které sahá na hlasové funkce prohlížeče;
 // při zabalení do Android aplikace se vymění jen tento soubor.
 
-const LANG = 'cs-CZ';
+const CODES = { cs: 'cs-CZ', en: 'en-US' };
+let LANG = CODES.cs;
+
+// Přepne jazyk mluvení i poslechu ('cs' nebo 'en').
+export function setLanguage(lang) {
+  LANG = CODES[lang] ?? CODES.cs;
+}
 const Recognition = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = () => window.speechSynthesis;
 
@@ -9,8 +15,12 @@ let active = null;      // běžící poslech: { rec, settle }
 let speaking = null;    // právě mluvená věta: { utterance, done }
                         // (odkaz se drží schválně: Chrome jinak větu uklidí a neohlásí její konec)
 
+// hlas pro právě zvolený jazyk: nejlépe přesná shoda (en-US), jinak stejný jazyk (en-GB)
 function czechVoice() {
-  return synth()?.getVoices().find((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('cs')) ?? null;
+  const voices = (synth()?.getVoices() ?? []).map((v) => [v, v.lang?.toLowerCase().replace('_', '-') ?? '']);
+  const exact = voices.find(([, code]) => code === LANG.toLowerCase());
+  const same = voices.find(([, code]) => code.startsWith(LANG.slice(0, 2)));
+  return (exact ?? same)?.[0] ?? null;
 }
 
 export function support() {

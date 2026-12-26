@@ -2,6 +2,7 @@
 // Diakritika se zachovává: bez ní by splynulo „čtvrté" (hodina) a „čtvrtě".
 
 import { NOMINATIVE, AFTER_HALF, AFTER_TO } from './phrase.js';
+import { parseTimesEn } from './en.js';
 
 const numbered = (words) => words.map((w, i) => [w, i + 1]);
 
@@ -53,7 +54,8 @@ function hourFrom(token, table) {
   return table.get(token) ?? null;
 }
 
-export function parseTimes(text) {
+export function parseTimes(text, lang = 'cs') {
+  if (lang === 'en') return parseTimesEn(text);
   const t = tokenize(text);
   const found = [];
   let broken = false; // zaznělo „půl/čtvrt" bez hodiny: přepis je useknutý nebo zkomolený
@@ -118,10 +120,10 @@ export function parseTimes(text) {
   return broken ? [] : found;
 }
 
-export function judge(alternatives, target) {
+export function judge(alternatives, target, lang = 'cs') {
   let heardTime = false;
   for (const alt of alternatives ?? []) {
-    const times = parseTimes(alt);
+    const times = parseTimes(alt, lang);
     if (times.some((x) => x.h === target.h && x.m === target.m)) return 'correct';
     if (times.length) heardTime = true;
   }

@@ -1,5 +1,7 @@
 // Převod času na tradiční českou větu („půl čtvrté", „čtvrt na čtyři").
 
+import { timeToPhraseEn, timeToSentenceEn } from './en.js';
+
 export const NOMINATIVE = ['jedna', 'dvě', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět', 'deset', 'jedenáct', 'dvanáct'];
 // tvar po „půl": půl jedné, půl druhé…
 export const AFTER_HALF = ['jedné', 'druhé', 'třetí', 'čtvrté', 'páté', 'šesté', 'sedmé', 'osmé', 'deváté', 'desáté', 'jedenácté', 'dvanácté'];
@@ -15,12 +17,14 @@ function hourWord(h) {
 }
 
 // Celá věta: „Jsou tři hodiny", „Je půl čtvrté".
-export function timeToSentence(h, m) {
+export function timeToSentence(h, m, lang = 'cs') {
+  if (lang === 'en') return timeToSentenceEn(h, m);
   const verb = m === 0 && h >= 2 && h <= 4 ? 'Jsou' : 'Je';
   return `${verb} ${timeToPhrase(h, m)}`;
 }
 
-export function timeToPhrase(h, m) {
+export function timeToPhrase(h, m, lang = 'cs') {
+  if (lang === 'en') return timeToPhraseEn(h, m);
   const n = nextHour(h) - 1;
   switch (m) {
     case 0: return `${NOMINATIVE[h - 1]} ${hourWord(h)}`;
